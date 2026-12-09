@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.4</title>
+      <pubDate>Wed, 09 Dec 2026 15:10:14 +0000</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>1.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Espaço purgável: o Folga mostra quanto do espaço disponível o macOS ainda guarda (arquivos do iCloud neste Mac, instantâneos locais do Time Machine, caches do sistema) e pode liberá-lo sob demanda, depois de um aviso de riscos.<br>Mais caches de IA: navegador do agente do Antigravity (modelo Gemini Nano e caches), versões antigas de extensões, caches das partições do Claude e versões antigas da VM do Claude Code.<br>Novo item em Desenvolvimento: modelos de remoção de fundo (rembg).</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.4/Folga-1.4.dmg" type="application/octet-stream" sparkle:edSignature="48cMMqPSOfPHX2tUd2ZTyutk7UpTMzaUv7UxxgY5/By0bHvvGFsg8C6ze9aCgqd2QJTpaedq3kanQt+sAFDfBg==" length="1440687"/>
+    </item>
+    <item>
       <title>Folga 1.3</title>
       <pubDate>Mon, 16 Nov 2026 19:35:48 +0000</pubDate>
       <sparkle:version>4</sparkle:version>

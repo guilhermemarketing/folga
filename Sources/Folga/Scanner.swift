@@ -34,18 +34,25 @@ struct AppReport: Sendable, Identifiable {
 struct DiskInfo: Sendable {
     let name: String
     let total: Int64
+    /// What Finder calls available: free space plus what macOS can purge on its own.
     let available: Int64
+    /// Blocks that are really unused right now.
+    let free: Int64
     var used: Int64 { total - available }
+    /// iCloud files kept on this Mac, local Time Machine snapshots, system caches.
+    var purgeable: Int64 { max(available - free, 0) }
 
-    static func current() -> DiskInfo? {
-        let root = URL(fileURLWithPath: "/")
-        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey,
+    static func current(at url: URL = URL(fileURLWithPath: "/")) -> DiskInfo? {
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityKey,
                                          .volumeAvailableCapacityForImportantUsageKey,
                                          .volumeLocalizedNameKey]
-        guard let v = try? root.resourceValues(forKeys: keys),
+        // A fresh URL each time: resource values are cached per URL instance.
+        guard let v = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: keys),
               let total = v.volumeTotalCapacity,
-              let free = v.volumeAvailableCapacityForImportantUsage else { return nil }
-        return DiskInfo(name: v.volumeLocalizedName ?? "Macintosh HD", total: Int64(total), available: free)
+              let free = v.volumeAvailableCapacity,
+              let important = v.volumeAvailableCapacityForImportantUsage else { return nil }
+        return DiskInfo(name: v.volumeLocalizedName ?? "Macintosh HD", total: Int64(total),
+                        available: max(important, Int64(free)), free: Int64(free))
     }
 }
 
@@ -107,6 +114,14 @@ enum Scanner {
                 for root in roots {
                     let families = Dictionary(grouping: children(of: root)) { family($0.lastPathComponent) }
                     for (_, versions) in families { caches += newestDropped(versions).map(entry) }
+                }
+            case .olderExtensions(let p):
+                let folders = children(of: resolve(p)).filter { !$0.lastPathComponent.hasPrefix(".") && isDirectory($0) }
+                let byID = Dictionary(grouping: folders) { extensionID($0.lastPathComponent) }
+                for (_, versions) in byID { caches += newestDropped(versions).map(entry) }
+            case .contentsInEach(let p, let names):
+                for dir in children(of: resolve(p)) {
+                    for name in names { caches += children(of: dir.appendingPathComponent(name)).map(entry) }
                 }
             case .dockerPrune:
                 guard isSandboxedHome == false, Shell.find("docker") != nil else { break }
@@ -195,6 +210,21 @@ enum Scanner {
     private static func family(_ name: String) -> String {
         guard let dash = name.lastIndex(of: "-") else { return name }
         return String(name[..<dash])
+    }
+
+    /// "devsense.phptools-vscode-1.76.19579-darwin-arm64" → "devsense.phptools-vscode".
+    static func extensionID(_ name: String) -> String {
+        var i = name.startIndex
+        while let dash = name[i...].firstIndex(of: "-") {
+            let next = name.index(after: dash)
+            if next < name.endIndex, name[next].isNumber { return String(name[..<dash]) }
+            i = next
+        }
+        return name
+    }
+
+    private static func isDirectory(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
 
     private static func children(of url: URL) -> [URL] {

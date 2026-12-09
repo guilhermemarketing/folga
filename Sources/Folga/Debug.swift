@@ -8,6 +8,7 @@ enum Debug {
     static func handle(_ args: [String]) -> Bool {
         if args.contains("--report") { report(); return true }
         if args.contains("--clean-test") { cleanTest(); return true }
+        if args.contains("--purge-test") { purgeTest(); return true }
         if args.contains("--awake-test") {
             let awake = KeepAwake()
             awake.addHalfHour()
@@ -38,6 +39,9 @@ enum Debug {
     }
 
     static func report() {
+        if let d = DiskInfo.current() {
+            print("Disco: disponível \(bytes(d.available)) · livre de fato \(bytes(d.free)) · purgável \(bytes(d.purgeable))")
+        }
         let reports = wait { await Scanner.scan() }
         for r in reports {
             print("\(r.name): total \(bytes(r.total)) · app \(bytes(r.appSize)) · cache \(bytes(r.cacheSize)) (\(r.caches.count) itens) · conversas \(bytes(r.chatSize)) (\(r.chats.count)) · paradas 30d \(bytes(r.oldChats(days: 30).reduce(0) { $0 + $1.size })) (\(r.oldChats(days: 30).count))")
@@ -50,6 +54,23 @@ enum Debug {
         let reports = wait { await Scanner.scan() }
         let r = Cleaner.clean(caches: reports.flatMap(\.caches), chats: reports.flatMap { $0.oldChats(days: 30) })
         print("deleted \(r.deleted) trashed \(r.trashed) failures \(r.failures)")
+    }
+
+    /// Exercises the purge pressure loop, only inside a fake FOLGA_HOME (ideally on another disk).
+    /// FOLGA_PURGE_LIMIT_GB caps the temporary file (default 3).
+    static func purgeTest() {
+        guard Scanner.isSandboxedHome else { print("FOLGA_HOME obrigatório"); return }
+        let gb = Double(ProcessInfo.processInfo.environment["FOLGA_PURGE_LIMIT_GB"] ?? "3") ?? 3
+        let limit = Int64(gb * 1e9)
+        let dir = Purger.pressureFile.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let before = DiskInfo.current(at: dir)!
+        print("antes: livre \(bytes(before.free)) · purgável \(bytes(before.purgeable))")
+        final class Low: @unchecked Sendable { var free = Int64.max }
+        let low = Low()
+        let r = Purger.run(limit: limit, maxSeconds: 60) { p in low.free = min(low.free, p.free) }
+        print("menor livre durante: \(bytes(low.free)) (queda \(bytes(before.free - low.free)))")
+        print("depois: livre \(bytes(r.freeAfter)) · arquivo existe: \(FileManager.default.fileExists(atPath: Purger.pressureFile.path)) · cancelado \(r.cancelled) · falhou \(r.failed)")
     }
 
     /// Runs inside the real app: opens the menu bar window, expands and collapses
@@ -90,6 +111,9 @@ enum Debug {
         let phases: [(String, Store.Phase)] = [
             ("overview", .overview), ("review", .review), ("confirm", .confirm), ("cleaning", .cleaning),
             ("done", .done(Cleaner.Result(deleted: 2_400_000_000, trashed: 512_000_000, failures: 0))),
+            ("purge-confirm", .purgeConfirm), ("purging", .purging),
+            ("purge-done", .purgeDone(Purger.Result(freeBefore: 66_000_000_000, freeAfter: 104_000_000_000,
+                                                    purgeableLeft: 6_500_000_000))),
         ]
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             appearance == .aqua ? awake.setOn(false) : awake.addHalfHour()

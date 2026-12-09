@@ -9,8 +9,10 @@ SIGN_ID="Folga Local Signing"
 FEED_URL="https://raw.githubusercontent.com/guilhermemarketing/folga/main/appcast.xml"
 ED_PUBLIC_KEY="94iIAyJFLZIGs98sgDathRSb/q7Q1OGi0tyrW3m8F98="
 
-swift build -c release --arch arm64
-BIN=$(swift build -c release --arch arm64 --show-bin-path)
+# FOLGA_SCRATCH moves SwiftPM's build folder elsewhere (e.g. an external disk); default .build.
+SCRATCH=(--scratch-path "${FOLGA_SCRATCH:-.build}")
+swift build -c release --arch arm64 "${SCRATCH[@]}"
+BIN=$(swift build -c release --arch arm64 "${SCRATCH[@]}" --show-bin-path)
 # Assemble and sign outside iCloud Drive: it keeps adding extended attributes that codesign rejects.
 STAGE=$(mktemp -d)
 APP="$STAGE/Folga.app"

@@ -32,6 +32,10 @@ enum CacheRule: Sendable {
     /// Keeps the newest of each family ("chromium-1254" beats "chromium-1243").
     /// Depth 2 looks one folder deeper (~/.cache/puppeteer/chrome/mac_arm-131…).
     case olderVersionsByFamily(String, depth: Int = 1)
+    /// Editor extensions ("publisher.name-1.2.3-darwin-arm64"): every version but the newest.
+    case olderExtensions(String)
+    /// The contents of `names` inside each subfolder (Chromium partitions: Partitions/*/Cache).
+    case contentsInEach(String, names: [String])
     /// Unused images, stopped containers and build cache. Volumes are never touched.
     case dockerPrune
 }
@@ -43,8 +47,9 @@ struct ChatRule: Sendable {
     var skip: Set<String> = []
 }
 
-private let chromium = ["Cache", "Code Cache", "GPUCache", "DawnWebGPUCache",
-                        "DawnGraphiteCache", "GraphiteDawnCache", "CachedData", "Crashpad", "logs"]
+private let chromium = ["Cache", "Code Cache", "Cache.noindex", "Code Cache.noindex", "GPUCache",
+                        "DawnWebGPUCache", "DawnGraphiteCache", "GraphiteDawnCache", "CachedData",
+                        "Crashpad", "logs"]
 
 private func chromiumCaches(_ root: String) -> [CacheRule] {
     chromium.map { .contents("\(root)/\($0)") }
@@ -102,7 +107,9 @@ enum Catalog {
                      .contents("Library/Caches/com.anthropic.claudefordesktop.ShipIt"),
                      .contents("Library/Caches/claude-cli-nodejs"),
                      .contents("Library/Logs/Claude"),
-                     .olderVersions("Library/Application Support/Claude/claude-code")]
+                     .olderVersions("Library/Application Support/Claude/claude-code"),
+                     .olderVersions("Library/Application Support/Claude/claude-code-vm"),
+                     .contentsInEach("Library/Application Support/Claude/Partitions", names: chromium)]
                 + chromiumCaches("Library/Application Support/Claude"),
             chats: [ChatRule(folder: ".claude/projects", depth: .grandchildren, skip: ["memory"]),
                     ChatRule(folder: ".claude/file-history", depth: .children),
@@ -119,6 +126,7 @@ enum Catalog {
             data: ["Library/Application Support/Antigravity",
                    "Library/Application Support/Antigravity IDE",
                    ".gemini/antigravity", ".gemini/antigravity-ide",
+                   ".gemini/antigravity-browser-profile",
                    ".antigravity", ".antigravity-ide",
                    "Library/Caches/antigravity",
                    "Library/Caches/com.google.antigravity",
@@ -133,13 +141,22 @@ enum Catalog {
                      .contents("Library/Caches/com.google.antigravity-ide.ShipIt"),
                      .contents("Library/Logs/Antigravity"),
                      .contents(".gemini/antigravity/cache"),
-                     .contents("Library/Application Support/Antigravity IDE/CachedExtensionVSIXs")]
+                     .contents("Library/Application Support/Antigravity IDE/CachedExtensionVSIXs"),
+                     // The agent's own Chrome: Gemini Nano on-device model and browser caches.
+                     .contents(".gemini/antigravity-browser-profile/OptGuideOnDeviceModel"),
+                     .contents(".gemini/antigravity-browser-profile/optimization_guide_model_store"),
+                     .contents(".gemini/antigravity-browser-profile/component_crx_cache"),
+                     .olderExtensions(".antigravity/extensions"),
+                     .olderExtensions(".antigravity-ide/extensions")]
                 + chromiumCaches("Library/Application Support/Antigravity")
-                + chromiumCaches("Library/Application Support/Antigravity IDE"),
+                + chromiumCaches("Library/Application Support/Antigravity IDE")
+                + chromiumCaches(".gemini/antigravity-browser-profile")
+                + chromiumCaches(".gemini/antigravity-browser-profile/Default"),
             chats: [ChatRule(folder: ".gemini/antigravity/brain", depth: .children),
                     ChatRule(folder: ".gemini/antigravity/conversations", depth: .children),
                     ChatRule(folder: ".gemini/antigravity-ide/brain", depth: .children),
-                    ChatRule(folder: ".gemini/antigravity-ide/conversations", depth: .children)]
+                    ChatRule(folder: ".gemini/antigravity-ide/conversations", depth: .children),
+                    ChatRule(folder: ".gemini/antigravity/browser_recordings", depth: .children)]
         ),
     ] + devTools
 
@@ -190,5 +207,9 @@ enum Catalog {
               caches: [.hubModels(".cache/huggingface/hub", include: "whisper"),
                        .contents(".cache/whisper")],
               chats: [], group: .dev, symbol: "waveform"),
+        AIApp(id: "rembg", name: "Remoção de fundo (rembg)", bundleIDs: [], bundles: [],
+              data: [".u2net", ".rembg"],
+              caches: [.contents(".u2net"), .contents(".rembg/models")],
+              chats: [], group: .dev, symbol: "person.crop.rectangle"),
     ]
 }

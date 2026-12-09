@@ -30,10 +30,14 @@ tells you what is safe to remove, and removes only what you pick.
 ### Features
 
 - **Disk meter in the menu bar**: free space at a glance, with a storage bar per AI app.
+- **Purgeable space**: shows how much of the "available" space macOS is still holding (iCloud files
+  kept on this Mac, local Time Machine snapshots, system caches) and can free it on demand, after a
+  risk warning (see below).
 - **AI apps**: ChatGPT / Codex, Claude (desktop + Claude Code), Antigravity. Shows app size, cache,
   chat history and what you could free right now, including cache locked by an open app.
 - **Developer caches**: pnpm, npm (+ npx), Node (node-gyp, Corepack, nvm), Python (uv + pip), Bun,
-  Docker (`system prune`, never volumes), Hugging Face models, Playwright + Puppeteer browsers, Whisper models.
+  Docker (`system prune`, never volumes), Hugging Face models, Playwright + Puppeteer browsers, Whisper models,
+  rembg background-removal models.
 - **Safe by design**: nothing is selected by default, double confirmation before anything is removed,
   Enter never triggers a cleanup, caches of running apps are left alone (or Folga closes and reopens
   the app, if you ask), old chats go to the Trash, and nothing outside your home folder is ever touched.
@@ -54,8 +58,8 @@ Updates arrive automatically after that. The UI is in Brazilian Portuguese for n
 
 | Item | Removed | How |
 |---|---|---|
-| ChatGPT, Claude, Antigravity: cache | Chromium/Electron caches, `~/Library/Caches/<app>`, logs, old Claude Code versions, pending updates | Deleted (apps rebuild them) |
-| ChatGPT, Claude, Antigravity: chats | Codex, Claude Code (except `memory/`) and Antigravity sessions unused for N days (7/30/90) | Moved to Trash |
+| ChatGPT, Claude, Antigravity: cache | Chromium/Electron caches (including Claude's `Partitions/*`), `~/Library/Caches/<app>`, logs, old Claude Code versions, pending updates; Antigravity's agent browser caches and its on-device Gemini Nano model (`OptGuideOnDeviceModel`, re-downloaded when needed); old editor extension versions | Deleted (apps rebuild them) |
+| ChatGPT, Claude, Antigravity: chats | Codex, Claude Code (except `memory/`) and Antigravity sessions and browser recordings unused for N days (7/30/90) | Moved to Trash |
 | pnpm | Metadata cache and old store versions, then `pnpm store prune` | Deleted |
 | npm | `_cacache`, logs, npx packages unused for 7+ days | Deleted |
 | Node | node-gyp headers, Corepack and nvm caches | Deleted |
@@ -65,6 +69,16 @@ Updates arrive automatically after that. The UI is in Brazilian Portuguese for n
 | Hugging Face | Downloaded models and datasets (except Whisper); blobs shared between models stay | Deleted |
 | Playwright + Puppeteer | Old browser builds; the newest of each stays | Deleted |
 | Whisper | Whisper models from Hugging Face and openai-whisper | Deleted |
+| rembg | `~/.u2net` and `~/.rembg/models` | Deleted (downloaded again when used) |
+
+### Purgeable space
+
+macOS counts purgeable space as available, and frees it by itself when the disk fills up. **Free up…**
+does it now, like other cleaners: it thins local Time Machine snapshots, then fills the disk with a
+temporary file (never below 2 GB free) so macOS purges, and deletes the file. It deletes nothing of
+yours directly, but it has side effects you confirm first: iCloud Drive files may leave the Mac (they
+download again when opened), local snapshots go away, the disk is nearly full for a few minutes, and
+system caches come back with use. Only worth it right before you need real free space.
 
 Every path lives in [`Sources/Folga/Catalog.swift`](Sources/Folga/Catalog.swift).
 
@@ -97,7 +111,9 @@ com seleção explícita e dupla confirmação. Também tem um "Manter acordado"
 
 - **IAs:** ChatGPT/Codex, Claude e Antigravity
 - **Desenvolvimento:** pnpm, npm, Node, Python (uv + pip), Bun, Docker, modelos Hugging Face,
-  Playwright + Puppeteer e Whisper
+  Playwright + Puppeteer, Whisper e rembg (remoção de fundo)
+- **Espaço purgável:** mostra quanto do "disponível" o macOS ainda guarda (arquivos do iCloud neste Mac,
+  instantâneos locais do Time Machine, caches do sistema) e libera sob demanda, depois de um aviso de riscos
 
 ### Instalar
 
@@ -118,6 +134,15 @@ A tabela acima (em inglês) lista cada item. O cache de um app aberto não é to
 fechar, limpar e reabrir, se você pedir). Configurações, login, cookies, memórias e imagens geradas
 nunca são tocados.
 
+### Espaço purgável
+
+O macOS conta o purgável como disponível e o libera sozinho quando o disco enche. **Liberar…** faz isso
+agora: afina os instantâneos locais do Time Machine, enche o disco com um arquivo temporário (sem nunca
+deixar menos de 2 GB livres) para o macOS purgar e apaga o arquivo. Nada seu é apagado diretamente, mas
+há efeitos colaterais, que você confirma antes: arquivos do iCloud Drive podem sair do Mac (voltam a ser
+baixados ao abrir), os instantâneos locais somem, o disco fica quase cheio por alguns minutos e os caches
+do sistema voltam com o uso. Só vale antes de precisar de espaço livre de fato.
+
 ### Manter acordado
 
 Liga/desliga, de 30 min a 24 h. Enquanto ligado, a tela não apaga, a proteção de tela não entra e a
@@ -134,6 +159,8 @@ swift build -c release
 .build/release/Folga --snapshot /tmp/folga    # renderiza as telas em PNG (claro e escuro)
 .build/release/Folga --awake-test             # liga por 6s; confira com: pmset -g assertions
 FOLGA_HOME=/tmp/casa-falsa .build/release/Folga --clean-test   # limpeza só numa home falsa
+FOLGA_HOME=<pasta em outro disco> FOLGA_PURGE_LIMIT_GB=3 .build/release/Folga --purge-test  # pressão de disco limitada
+FOLGA_SCRATCH=<pasta> ./scripts/build.sh      # build fora de .build (ex.: SSD externo)
 ./scripts/build.sh                            # dist/Folga.app
 ./scripts/make-dmg.sh                         # dist/Folga-<versão>.dmg
 ```

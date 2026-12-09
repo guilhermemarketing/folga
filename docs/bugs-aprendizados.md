@@ -35,3 +35,14 @@
 - **Problema:** mesmo com `TopAnchor`, expandir e recolher "Desenvolvimento" deixava um vão sob a barra de menus (v1.2).
 - **Causa:** a janela da `MenuBarExtra(.window)` é posicionada pelo próprio SwiftUI, que sobrescreve ajustes de frame feitos de fora.
 - **Solução:** `MenuController` com `NSStatusItem` + `NSPanel` próprios; `SizingHostingView` avisa quando o conteúdo muda de altura e o painel é redimensionado com o topo preso 4 pt abaixo do item. `--panel-probe` abre a janela real e mede o vão.
+
+## 2026-12-09 — "Espaço purgável" do CleanMyMac não é cache de IA
+- **Contexto:** o CleanMyMac mostrava "Liberar Espaço Purgável: até 44,8 GB" e o Folga parecia não enxergar esse espaço.
+- **Achado:** purgável = `volumeAvailableCapacityForImportantUsage` − `volumeAvailableCapacity`. Neste Mac era ~45 GB, sem snapshots locais, com "Otimizar armazenamento" do iCloud ligado e ~64 GB em `~/Documents`: a maior parte são arquivos do iCloud que o macOS pode tirar do disco. O "disponível" do Folga (e do Finder) já incluía esse espaço.
+- **Solução:** mostrar purgável e livre de fato separados; liberar sob demanda por pressão de disco (arquivo pré-alocado até 2 GB livres) com aviso de riscos e confirmação. Testar só com `FOLGA_HOME` em outro volume.
+- **Prevenção:** não tratar purgável como cache recuperável por app; liberar força o iCloud a despejar arquivos locais.
+
+## 2026-12-09 — Caches de IA fora do catálogo
+- **Achado:** o Chrome do agente do Antigravity (`~/.gemini/antigravity-browser-profile`) guarda o modelo Gemini Nano (`OptGuideOnDeviceModel`, ~4 GB) e caches Chromium; o Claude usa `Cache.noindex`/`Code Cache.noindex` e `Partitions/*/`; versões antigas de extensões ficam em `~/.antigravity*/extensions`.
+- **Solução:** regras `contentsInEach` (partições) e `olderExtensions` (ID = nome até o "-" seguido de dígito).
+- **Fora de escopo:** `vm_bundles` do Claude (~12 GB, imagem da VM com dados de sessão), `~/.codex/thread_history_*.sqlite` (histórico) e imagens geradas não são cache.

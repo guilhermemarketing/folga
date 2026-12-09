@@ -3,7 +3,8 @@ import ServiceManagement
 
 @MainActor
 final class Store: ObservableObject {
-    enum Phase { case overview, review, confirm, cleaning, done(Cleaner.Result) }
+    enum Phase { case overview, review, confirm, cleaning, done(Cleaner.Result),
+                 purgeConfirm, purging, purgeDone(Purger.Result) }
 
     @Published private(set) var disk = DiskInfo.current()
     @Published private(set) var reports: [AppReport] = []
@@ -11,6 +12,10 @@ final class Store: ObservableObject {
     @Published private(set) var lastScan: Date?
     @Published private(set) var runningIDs: Set<String> = []
     @Published var phase: Phase = .overview
+    @Published private(set) var purgeProgress: Purger.Progress?
+    /// Second step of the purge confirmation: the risks were read and acknowledged.
+    @Published var purgeRisksAccepted = false
+    private var purgeCancel: Purger.Cancel?
 
     @Published var includeCache = true
     @Published var includeChats = true
@@ -29,6 +34,7 @@ final class Store: ObservableObject {
         let saved = UserDefaults.standard.integer(forKey: "chatDays")
         chatDays = saved == 0 ? 30 : saved
         selected = Set(UserDefaults.standard.stringArray(forKey: "selectedApps") ?? [])
+        Purger.removeLeftover()
         updateRunning()
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
@@ -131,6 +137,26 @@ final class Store: ObservableObject {
         await refresh()
         phase = .done(result)
     }
+
+    /// Lets macOS reclaim purgeable space now. See `Purger`.
+    func purge() async {
+        guard purgeRisksAccepted else { return }
+        purgeRisksAccepted = false
+        purgeProgress = disk.map { Purger.Progress(free: $0.free, purgeable: $0.purgeable, startPurgeable: $0.purgeable) }
+        phase = .purging
+        let cancel = Purger.Cancel()
+        purgeCancel = cancel
+        let result = await Task.detached(priority: .userInitiated) {
+            Purger.run(cancel: cancel) { p in
+                Task { @MainActor [weak self] in self?.purgeProgress = p }
+            }
+        }.value
+        purgeCancel = nil
+        disk = DiskInfo.current()
+        phase = .purgeDone(result)
+    }
+
+    func cancelPurge() { purgeCancel?.set() }
 
     private func updateRunning() {
         let ids = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))

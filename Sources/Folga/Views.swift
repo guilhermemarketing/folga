@@ -37,6 +37,7 @@ extension AppReport {
         case "huggingface": Color(red: 0.95, green: 0.65, blue: 0.10)
         case "browsers": Color(red: 0.18, green: 0.68, blue: 0.40)
         case "whisper": Color(red: 0.37, green: 0.36, blue: 0.90)
+        case "rembg": Color(red: 0.90, green: 0.33, blue: 0.55)
         default: .gray
         }
     }
@@ -79,6 +80,9 @@ struct RootView: View {
             case .confirm: ConfirmView()
             case .cleaning: CleaningView()
             case .done(let result): DoneView(result: result)
+            case .purgeConfirm: PurgeConfirmView()
+            case .purging: PurgingView()
+            case .purgeDone(let result): PurgeDoneView(result: result)
             }
         }
         .frame(width: 340)
@@ -92,6 +96,9 @@ struct RootView: View {
         case .confirm: 2
         case .cleaning: 3
         case .done: 4
+        case .purgeConfirm: 5
+        case .purging: 6
+        case .purgeDone: 7
         }
     }
 }
@@ -180,6 +187,9 @@ struct DiskHeader: View {
                         .help(disk.name)
                 }
                 .font(.caption)
+                if disk.purgeable >= Purger.enough {
+                    PurgeableRow(disk: disk)
+                }
             }
         }
     }
@@ -201,12 +211,41 @@ struct StorageBar: View {
                 }
                 Rectangle().fill(Color.secondary.opacity(0.45))
                     .frame(width: max(usedWidth - aiWidths.reduce(0, +) - CGFloat(reports.count) * 1.5, 0))
+                if disk.purgeable >= Purger.enough {
+                    Rectangle().fill(purgeableTint.opacity(0.55))
+                        .frame(width: max(CGFloat(disk.purgeable) * scale, 3))
+                }
                 Rectangle().fill(Color.secondary.opacity(0.14))
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
         }
         .frame(height: 14)
         .animation(.smooth, value: disk.available)
+    }
+}
+
+let purgeableTint = Color.teal
+
+/// Free space macOS counts as available but still holds (iCloud copies, snapshots, caches).
+struct PurgeableRow: View {
+    @EnvironmentObject var store: Store
+    let disk: DiskInfo
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(purgeableTint.opacity(0.7)).frame(width: 7, height: 7)
+            Text("\(bytes(disk.purgeable)) purgáveis").monospacedDigit()
+            Text("· \(bytes(disk.free)) livres de fato").foregroundStyle(.secondary).monospacedDigit()
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("Liberar…") {
+                store.purgeRisksAccepted = false
+                store.phase = .purgeConfirm
+            }
+            .controlSize(.small)
+        }
+        .font(.caption)
+        .help("Espaço que o macOS já conta como disponível, mas ainda guarda: arquivos do iCloud baixados neste Mac, instantâneos locais do Time Machine e caches do sistema. O macOS libera sozinho quando precisa.")
     }
 }
 
@@ -377,6 +416,7 @@ struct DevRow: View {
         case "huggingface": "Modelos e datasets baixados (exceto Whisper). São baixados de novo quando usados."
         case "browsers": "Versões antigas dos navegadores do Playwright e Puppeteer; a mais nova de cada fica."
         case "whisper": "Modelos Whisper (Hugging Face e openai-whisper)."
+        case "rembg": "Modelos de remoção de fundo (rembg, u2net). São baixados de novo quando usados."
         default: ""
         }
         return "\(what)\n\nNo disco: \(bytes(report.total))"
@@ -709,5 +749,128 @@ struct DoneView: View {
         .padding(24)
         .frame(maxWidth: .infinity)
         .onAppear { appeared.on = true }
+    }
+}
+
+// MARK: - Purgeable space
+
+struct PurgeConfirmView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Button { store.phase = .overview } label: {
+                    Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                }
+                .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
+                Text("Liberar espaço purgável").font(.headline)
+                Spacer()
+            }
+
+            if let disk = store.disk {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Até \(bytesShort(disk.purgeable))")
+                        .font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text("O macOS já conta esse espaço como disponível e o libera sozinho quando o disco enche. Liberar agora só vale para abrir espaço livre de fato, por exemplo antes de copiar algo grande.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Riscos").font(.callout.weight(.semibold))
+                Risk("icloud.and.arrow.up", "Arquivos do iCloud Drive (Documentos e Mesa) podem sair deste Mac e ficar só na nuvem. Voltam a ser baixados quando abertos, com internet; projetos e apps que leem essas pastas podem ficar lentos ou falhar offline.")
+                Risk("clock.arrow.circlepath", "Instantâneos locais do Time Machine são apagados.")
+                Risk("externaldrive.badge.exclamationmark", "O disco fica quase cheio por alguns minutos. Salve o que estiver aberto: apps que gravarem nessa hora podem dar erro.")
+                Risk("arrow.triangle.2.circlepath", "Caches do sistema são recriados com o uso; parte do espaço volta a ser ocupada.")
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange.opacity(0.12)))
+
+            Toggle("Li e entendo os riscos", isOn: $store.purgeRisksAccepted)
+                .toggleStyle(.checkbox).font(.callout)
+
+            HStack(spacing: 10) {
+                Button { store.phase = .overview } label: { Text("Voltar").frame(maxWidth: .infinity) }
+                Button(role: .destructive) { Task { await store.purge() } } label: {
+                    Text("Liberar agora").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).tint(.red)
+                .disabled(!store.purgeRisksAccepted)
+            }
+            .controlSize(.large)
+        }
+        .padding(16)
+    }
+}
+
+struct Risk: View {
+    let symbol: String
+    let text: String
+    init(_ symbol: String, _ text: String) { self.symbol = symbol; self.text = text }
+
+    var body: some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(.orange)
+        }
+        .font(.caption)
+    }
+}
+
+struct PurgingView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let p = store.purgeProgress {
+                ProgressView(value: p.fraction).progressViewStyle(.linear)
+                Text("Liberando espaço purgável…").font(.headline)
+                Text("Livre: \(bytes(p.free)) · ainda purgável: \(bytes(p.purgeable))")
+                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.large)
+                Text("Liberando espaço purgável…").font(.headline)
+            }
+            Text("O disco fica quase cheio por um tempo. Evite salvar arquivos até terminar.")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Parar") { store.cancelPurge() }
+                .controlSize(.regular)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 220)
+    }
+}
+
+struct PurgeDoneView: View {
+    @EnvironmentObject var store: Store
+    let result: Purger.Result
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: result.failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .font(.system(size: 44)).foregroundStyle(result.failed ? .orange : .green)
+            Text(result.failed ? "Não deu para liberar" : "+\(bytes(result.gained)) livres")
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+            VStack(spacing: 2) {
+                if result.cancelled { Text("Interrompido antes do fim.") }
+                if !result.failed && result.purgeableLeft >= Purger.enough {
+                    Text("O macOS manteve \(bytes(result.purgeableLeft)) purgáveis.")
+                }
+                if let disk = store.disk {
+                    Text("Agora: \(bytesShort(disk.free)) livres de fato.")
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            Button("Concluído") { store.phase = .overview }
+                .controlSize(.large).keyboardShortcut(.defaultAction)
+                .padding(.top, 6)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
     }
 }

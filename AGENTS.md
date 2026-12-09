@@ -1,7 +1,7 @@
 # Folga — contexto para agentes
 
 App de barra de menus (SwiftUI, macOS 14+, Apple silicon) que mede o disco e o espaço usado por
-ChatGPT/Codex, Claude, Antigravity e ferramentas de dev (pnpm, npm, Node, uv, Bun, Docker, Hugging Face,
+ChatGPT/Codex, Claude, Antigravity, Muse (`com.meta.endo`), Codex com DeepSeek (`~/.codex-deepseek-env`) e ferramentas de dev (pnpm, npm, Node, uv, Bun, Docker, Hugging Face,
 Playwright/Puppeteer, Whisper), limpa cache e conversas antigas, e tem "Manter acordado".
 Atualizações via Sparkle 2.10.1 (appcast.xml no repo, DMG nos Releases).
 Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.

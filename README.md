@@ -1,7 +1,7 @@
 # Folga — free up disk space used by AI apps and developer caches on macOS
 
 **Folga** is a free, open-source macOS menu bar app that shows how much disk space AI apps
-(ChatGPT/Codex, Claude, Antigravity) and developer tools (npm, pnpm, uv, Docker, Hugging Face models,
+(ChatGPT/Codex, Claude, Antigravity, Muse, Codex with DeepSeek) and developer tools (npm, pnpm, uv, Docker, Hugging Face models,
 Playwright…) are using, and safely cleans their caches with two confirmations. It also keeps your
 Mac awake with a menu bar countdown.
 
@@ -33,7 +33,8 @@ tells you what is safe to remove, and removes only what you pick.
 - **Purgeable space**: shows how much of the "available" space macOS is still holding (iCloud files
   kept on this Mac, local Time Machine snapshots, system caches) and can free it on demand, after a
   risk warning (see below).
-- **AI apps**: ChatGPT / Codex, Claude (desktop + Claude Code), Antigravity. Shows app size, cache,
+- **AI apps**: ChatGPT / Codex, Claude (desktop + Claude Code), Antigravity, Muse (Meta) and Codex run
+  against DeepSeek from its own home (`~/.codex-deepseek-env`). Apps not on your Mac are hidden. Shows app size, cache,
   chat history and what you could free right now, including cache locked by an open app.
 - **Developer caches**: pnpm, npm (+ npx), Node (node-gyp, Corepack, nvm), Python (uv + pip), Bun,
   Docker (`system prune`, never volumes), Hugging Face models, Playwright + Puppeteer browsers, Whisper models,
@@ -59,6 +60,8 @@ Updates arrive automatically after that. The UI is in Brazilian Portuguese for n
 | Item | Removed | How |
 |---|---|---|
 | ChatGPT, Claude, Antigravity: cache | Chromium/Electron caches (including Claude's `Partitions/*`), `~/Library/Caches/<app>`, logs, old Claude Code versions, pending updates; Antigravity's agent browser caches and its on-device Gemini Nano model (`OptGuideOnDeviceModel`, re-downloaded when needed); old editor extension versions | Deleted (apps rebuild them) |
+| Muse | `~/Library/Caches/com.meta.endo` | Deleted |
+| DeepSeek (Codex) | Codex cache and logs, npm and Playwright caches inside `~/.codex-deepseek-env`; sessions unused for N days go to the Trash (the Codex runtime stays) | Deleted / Trash |
 | ChatGPT, Claude, Antigravity: chats | Codex, Claude Code (except `memory/`) and Antigravity sessions and browser recordings unused for N days (7/30/90) | Moved to Trash |
 | pnpm | Metadata cache and old store versions, then `pnpm store prune` | Deleted |
 | npm | `_cacache`, logs, npx packages unused for 7+ days | Deleted |
@@ -109,7 +112,8 @@ Medidor de disco na barra de menus do macOS (Apple silicon, macOS 14+) para o qu
 ferramentas de desenvolvimento ocupam. Mostra o espaço livre e quanto cada uma pesa, e libera espaço
 com seleção explícita e dupla confirmação. Também tem um "Manter acordado" com cronômetro.
 
-- **IAs:** ChatGPT/Codex, Claude e Antigravity
+- **IAs:** ChatGPT/Codex, Claude, Antigravity, Muse (Meta) e o Codex com DeepSeek (`~/.codex-deepseek-env`);
+  as que não estão no Mac não aparecem
 - **Desenvolvimento:** pnpm, npm, Node, Python (uv + pip), Bun, Docker, modelos Hugging Face,
   Playwright + Puppeteer, Whisper e rembg (remoção de fundo)
 - **Espaço purgável:** mostra quanto do "disponível" o macOS ainda guarda (arquivos do iCloud neste Mac,

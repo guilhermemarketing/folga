@@ -158,6 +158,38 @@ enum Catalog {
                     ChatRule(folder: ".gemini/antigravity-ide/conversations", depth: .children),
                     ChatRule(folder: ".gemini/antigravity/browser_recordings", depth: .children)]
         ),
+        AIApp(
+            id: "muse",
+            name: "Muse",
+            bundleIDs: ["com.meta.endo"],
+            bundles: ["/Applications/Muse.app", "Applications/Muse.app"],
+            data: ["Library/Application Support/com.meta.endo",
+                   "Library/Application Support/Muse",
+                   "Library/Caches/com.meta.endo",
+                   "Library/HTTPStorages/com.meta.endo",
+                   "Library/WebKit/com.meta.endo"],
+            caches: [.contents("Library/Caches/com.meta.endo")],
+            chats: []
+        ),
+        // Codex run with its own home (HOME=~/.codex-deepseek-env) against DeepSeek models.
+        AIApp(
+            id: "deepseek",
+            name: "DeepSeek (Codex)",
+            bundleIDs: ["com.openai.codex"],
+            bundles: [],
+            data: [".codex-deepseek-env"],
+            caches: [.contents(".codex-deepseek-env/.codex/cache"),
+                     .contents(".codex-deepseek-env/Library/Logs/com.openai.codex"),
+                     .contents(".codex-deepseek-env/Library/Caches/node-gyp"),
+                     .contents(".codex-deepseek-env/Library/Caches/com.apple.python"),
+                     .olderVersionsByFamily(".codex-deepseek-env/Library/Caches/ms-playwright"),
+                     .contents(".codex-deepseek-env/.npm/_cacache"),
+                     .contentsOlderThan(".codex-deepseek-env/.npm/_npx", days: 7)],
+            chats: [ChatRule(folder: ".codex-deepseek-env/.codex/sessions", depth: .files),
+                    ChatRule(folder: ".codex-deepseek-env/.codex/archived_sessions", depth: .children),
+                    ChatRule(folder: ".codex-deepseek-env/.codex/shell_snapshots", depth: .children)],
+            symbol: "fish"
+        ),
     ] + devTools
 
     static let devTools: [AIApp] = [

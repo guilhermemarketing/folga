@@ -28,6 +28,8 @@ extension AppReport {
         case "chatgpt": Color(red: 0.06, green: 0.64, blue: 0.50)
         case "claude": Color(red: 0.85, green: 0.47, blue: 0.34)
         case "antigravity": Color(red: 0.26, green: 0.52, blue: 0.96)
+        case "muse": Color(red: 0.00, green: 0.47, blue: 0.95)
+        case "deepseek": Color(red: 0.30, green: 0.40, blue: 0.98)
         case "pnpm": Color(red: 0.96, green: 0.57, blue: 0.13)
         case "npm": Color(red: 0.80, green: 0.22, blue: 0.22)
         case "node": Color(red: 0.37, green: 0.63, blue: 0.31)
@@ -176,9 +178,11 @@ struct DiskHeader: View {
                     Text("disponíveis").foregroundStyle(.secondary)
                     Spacer()
                 }
-                StorageBar(disk: disk, reports: store.aiReports)
+                // Only apps big enough to show up on the bar; the rest count as "used".
+                let visible = store.aiReports.filter { $0.total * 200 >= disk.total }
+                StorageBar(disk: disk, reports: visible)
                 HStack(spacing: 12) {
-                    ForEach(store.aiReports) { r in
+                    ForEach(visible) { r in
                         Legend(color: r.tint, label: r.name)
                     }
                     Spacer()

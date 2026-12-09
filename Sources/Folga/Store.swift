@@ -50,7 +50,8 @@ final class Store: ObservableObject {
 
     // MARK: - Derived numbers
 
-    var aiReports: [AppReport] { reports.filter { $0.group == .ai } }
+    /// AI apps that exist on this Mac.
+    var aiReports: [AppReport] { reports.filter { $0.group == .ai && $0.total > 0 } }
     /// Dev tools that exist on this Mac.
     var devReports: [AppReport] { reports.filter { $0.group == .dev && ($0.total > 0 || $0.note != nil) } }
     var aiTotal: Int64 { aiReports.reduce(0) { $0 + $1.total } }

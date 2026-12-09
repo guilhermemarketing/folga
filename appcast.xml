@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.5</title>
+      <pubDate>Wed, 09 Dec 2026 15:30:28 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Novas IAs: Muse (Meta) e o Codex com DeepSeek (~/.codex-deepseek-env), com medição, cache e sessões antigas.<br>IAs que não estão no Mac deixam de aparecer; a barra de disco mostra só as que ocupam espaço visível.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.5/Folga-1.5.dmg" type="application/octet-stream" sparkle:edSignature="UtX7T1raO/JDMjeWn618N/zeJ5nV2ZMGJXmxzwZkFzv1kyLbRD8aDmOFKrS18q3+mJWU2XuHANfS2yl5/B97Ag==" length="1441413"/>
+    </item>
+    <item>
       <title>Folga 1.4</title>
       <pubDate>Wed, 09 Dec 2026 15:10:14 +0000</pubDate>
       <sparkle:version>5</sparkle:version>

@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.6.1</title>
+      <pubDate>Thu, 10 Dec 2026 20:05:55 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Desenvolvimento passa a mostrar o total liberável (a soma das linhas), e não o espaço que as ferramentas ocupam; o uso em disco fica na dica. Cursor e Deno ganham cor própria.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.6.1/Folga-1.6.1.dmg" type="application/octet-stream" sparkle:edSignature="BA/r69kwscksybzh8LEUMlBui3D1HguHDfFeZ1ksKBvFCW4X+Yrh4037Uy0ctOlzQ6DfilUKZauSHIGGv4l6CQ==" length="1447591"/>
+    </item>
+    <item>
       <title>Folga 1.6</title>
       <pubDate>Thu, 10 Dec 2026 15:26:51 +0000</pubDate>
       <sparkle:version>8</sparkle:version>

@@ -74,9 +74,8 @@ final class KeepAwake: ObservableObject {
         on ? start() : stop()
     }
 
-    /// Monitor protector: keeps everything awake for the chosen time and blacks the screens out.
+    /// The protector holds the display itself and lasts until a mouse or keyboard is used.
     func protectScreen() {
-        if !isOn { start() }
         protector.start()
     }
 
@@ -141,7 +140,6 @@ final class KeepAwake: ObservableObject {
         endTimer?.invalidate(); endTimer = nil
         clock?.invalidate(); clock = nil
         compactRemaining = ""
-        if !protector.isAuto { protector.stop() }
         // Turning keep-awake off also turns "Protetor ativo" off.
         if protector.autoDim { protector.autoDim = false }
         indefinite = false

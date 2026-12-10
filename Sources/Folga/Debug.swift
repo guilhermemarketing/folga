@@ -46,6 +46,37 @@ enum Debug {
             awake.protector.autoMinutes = minutes
             return true
         }
+        if args.contains("--device-filter-test") {   // never darkens: only checks which events count
+            let ps = Shell.run("ps", ["-axo", "pid=,comm="])?.output ?? ""
+            let ws = ps.split(separator: "\n").first { $0.hasSuffix("/WindowServer") }
+                .flatMap { Int64($0.split(separator: " ").first ?? "") } ?? -1
+            func event(_ type: CGEventType, pid: Int64, dx: Int64 = 0) -> NSEvent {
+                let e = type == .keyDown ? CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
+                    : CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .left)!
+                e.setIntegerValueField(.eventSourceUnixProcessID, value: pid)
+                e.setIntegerValueField(.mouseEventDeltaX, value: dx)
+                return NSEvent(cgEvent: e)!
+            }
+            let me = Int64(getpid())
+            let cases: [(String, NSEvent, Bool)] = [
+                ("mouse real (pid 0) com movimento", event(.mouseMoved, pid: 0, dx: 3), true),
+                ("mouse real sem movimento", event(.mouseMoved, pid: 0), false),
+                ("mouse do WindowServer (pid \(ws))", event(.mouseMoved, pid: ws, dx: 2), true),
+                ("mouse postado por um app (pid \(me))", event(.mouseMoved, pid: me, dx: 5), false),
+                ("clique real", event(.leftMouseDown, pid: 0), true),
+                ("clique postado por um app", event(.leftMouseDown, pid: me), false),
+                ("tecla real", event(.keyDown, pid: 0), true),
+                ("tecla postada por um app", event(.keyDown, pid: me), false),
+            ]
+            var ok = true
+            for (name, e, want) in cases {
+                let got = ScreenProtector.fromDevice(e)
+                ok = ok && got == want
+                print("\(got == want ? "ok " : "ERRO") \(name): \(got ? "acorda" : "ignora")")
+            }
+            print(ok ? "tudo certo" : "FALHOU")
+            return true
+        }
         if args.contains("--protector-probe") {   // reads only; never changes the brightness
             print("tela embutida: \(ScreenProtector.builtIn.map(String.init) ?? "nenhuma") · brilho: \(ScreenProtector.brightness().map { String(format: "%.2f", $0) } ?? "ilegível") · telas: \(NSScreen.screens.count) · parado há \(String(format: "%.0f", ScreenProtector.idleSeconds))s · outro app segura a tela: \(ScreenProtector.othersHoldDisplay())")
             return true

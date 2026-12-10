@@ -5,6 +5,9 @@ import IOKit.pwr_mgt
 /// brightness, while "Manter acordado" keeps the display from really sleeping. Nothing sleeps,
 /// so the session never locks: moving the mouse or pressing a key brings everything back as it was,
 /// as if the brightness had only been turned all the way down.
+///
+/// Only a real mouse, trackpad or keyboard ends it. Not events posted by apps or agents, not a
+/// display being added or removed, not "Manter acordado" running out, not another app taking focus.
 @MainActor
 final class ScreenProtector: ObservableObject {
     @Published private(set) var isOn = false
@@ -28,6 +31,9 @@ final class ScreenProtector: ObservableObject {
     private var monitors: [Any] = []
     private var armedAt = Date.distantFuture
     private var cursorHidden = false
+    private var guardTimer: Timer?
+    /// Last reading of the key idle counter, for when another app has the keyboard.
+    private var lastKeyIdle: Double = 0
 
     /// Brightness to restore, saved on disk too, so a crash never leaves the screen dark.
     private static let savedKey = "protectorBrightness"
@@ -83,33 +89,91 @@ final class ScreenProtector: ObservableObject {
         isAuto = auto
         holdDisplay()
         dimBuiltIn()
-        for screen in NSScreen.screens {
-            let w = Cover(screen: screen)
-            w.alphaValue = 0
-            w.orderFrontRegardless()
-            windows.append(w)
-        }
+        cover(fadeIn: true)
         NSApp.activate(ignoringOtherApps: true)
         windows.first?.makeKey()
         NSCursor.hide(); cursorHidden = true
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.6
-            windows.forEach { $0.animator().alphaValue = 1 }
-        }
         // The click that started it, and the hand leaving the mouse, must not end it.
         armedAt = .now.addingTimeInterval(1.2)
+        lastKeyIdle = Self.keyIdle
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
-                                            .leftMouseDragged, .scrollWheel, .keyDown, .flagsChanged]
-        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] _ in
+                                            .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+                                            .scrollWheel, .keyDown, .flagsChanged, .systemDefined]
+        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+            guard Self.fromDevice(event) else { return event }   // let posted events through
             MainActor.assumeIsolated { self?.wake() }
             return nil
         }) { monitors.append(m) }
-        // Mouse moves while another app is in front (keys there would need Accessibility access).
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.wake() }
+        // Mouse and trackpad while another app is in front (its keys come through `keyIdle`).
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] event in
+            MainActor.assumeIsolated { if Self.fromDevice(event) { self?.wake() } }
         }) { monitors.append(m) }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        guardTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keepDark() }
+        }
+    }
+
+    /// One black window per screen, matching the screens there are now.
+    private func cover(fadeIn: Bool) {
+        let old = windows
+        windows = NSScreen.screens.map { screen in
+            let w = Cover(screen: screen)
+            w.alphaValue = fadeIn ? 0 : 1
+            w.orderFrontRegardless()
+            return w
+        }
+        old.forEach { $0.orderOut(nil) }
+        if fadeIn {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.6
+                windows.forEach { $0.animator().alphaValue = 1 }
+            }
+        }
+    }
+
+    /// While dark: a key typed into another app ends it; anything that brightened the built-in
+    /// display (automatic brightness) is undone.
+    private func keepDark() {
+        guard isOn else { return }
+        // The counter only goes down when a key is pressed. While Folga has the keyboard the event
+        // monitor sees keys (and ignores posted ones), so this is only for keys going elsewhere.
+        let keys = Self.keyIdle
+        defer { lastKeyIdle = keys }
+        if !NSApp.isActive && Date.now >= armedAt && keys + 0.05 < lastKeyIdle { wake(); return }
+        if let id = Self.builtIn, let now = Self.brightness(), now > 0.001, let setB = Self.setB { _ = setB(id, 0) }
+    }
+
+    /// Seconds since the last key press anywhere. Needs no permission.
+    private static var keyIdle: Double {
+        min(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .flagsChanged))
+    }
+
+    /// A real device: not an event an app or agent posted, nor one AppKit made up, and for the
+    /// pointer, an actual move.
+    nonisolated static func fromDevice(_ event: NSEvent) -> Bool {
+        guard let cg = event.cgEvent else { return false }
+        let pid = cg.getIntegerValueField(.eventSourceUnixProcessID)
+        // Posted by a process of this user (an app, a script, an agent). Real devices come from the
+        // system (kernel, WindowServer), which runs as other users.
+        if pid > 0, ownerUID(Int32(pid)) == getuid() { return false }
+        switch event.type {
+        case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
+            return event.deltaX != 0 || event.deltaY != 0
+        default:
+            return true
+        }
+    }
+
+    /// Who runs a process; readable for system processes too. nil if it is gone.
+    nonisolated private static func ownerUID(_ pid: Int32) -> uid_t? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ucred.cr_uid
     }
 
     func stop() {
@@ -117,6 +181,7 @@ final class ScreenProtector: ObservableObject {
         isOn = false
         isAuto = false
         releaseDisplay()
+        guardTimer?.invalidate(); guardTimer = nil
         monitors.forEach(NSEvent.removeMonitor); monitors = []
         NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
         if cursorHidden { NSCursor.unhide(); cursorHidden = false }
@@ -133,7 +198,12 @@ final class ScreenProtector: ObservableObject {
         stop()
     }
 
-    @objc private func screensChanged() { stop() }
+    /// A display came, went or changed: cover the new set and keep going.
+    @objc private func screensChanged() {
+        guard isOn else { return }
+        cover(fadeIn: false)
+        dimBuiltIn()
+    }
 
     /// While dark, the display must not really sleep: that would start the screen saver and lock.
     private func holdDisplay() {
@@ -181,7 +251,10 @@ final class ScreenProtector: ObservableObject {
 
     private func dimBuiltIn() {
         guard let id = Self.builtIn, let now = Self.brightness(), let setB = Self.setB else { return }
-        UserDefaults.standard.set(Double(now), forKey: Self.savedKey)
+        // Keep the first saved value: dimming again (a display change) must not save the dark one.
+        if UserDefaults.standard.object(forKey: Self.savedKey) == nil {
+            UserDefaults.standard.set(Double(now), forKey: Self.savedKey)
+        }
         _ = setB(id, 0)
     }
 

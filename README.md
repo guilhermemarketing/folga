@@ -50,8 +50,9 @@ tells you what is safe to remove, and removes only what you pick.
 - **Keep awake**: prevents display sleep, screen saver and idle lock for 30 min, 1, 2, 4 or 8 h, or with
   no limit, with a countdown ring and a compact countdown in the menu bar (`2h15`, `29m`, `∞`).
 - **Monitor protector**: blacks out every screen and turns the built-in display to minimum brightness,
-  without sleeping or locking the session. The Mac keeps working (agents, downloads, cloud sessions) for
-  the chosen time; move the mouse or press a key and everything is back as it was. **Active protector**
+  without sleeping or locking the session. The Mac keeps working (agents, downloads, cloud sessions) until
+  you touch the mouse, trackpad or keyboard; then everything is back as it was. Nothing else ends it: not
+  events posted by apps or agents, not a display coming or going, not a timer. **Active protector**
   keeps the Mac awake with no time limit and darkens by itself after 1–30 idle minutes (not while another
   app keeps the display on, such as a video or a call). The menu bar shows a moon; right-click the icon
   to turn it on or off.
@@ -171,8 +172,9 @@ mostram o tempo restante.
 
 **Protetor de monitor** escurece todas as telas e baixa o brilho da tela embutida ao mínimo, sem pôr a
 tela para dormir e sem bloquear a sessão. O Mac continua trabalhando (agentes, downloads, tarefas na nuvem)
-pelo tempo escolhido; ao mexer no mouse ou apertar uma tecla, tudo volta como estava, com o brilho de
-antes. Se o tempo acabar, o Mac volta a seguir seus ajustes de repouso e bloqueio.
+até você usar o mouse, o trackpad ou o teclado: aí tudo volta como estava, com o brilho de antes. Nada mais
+interrompe: nem eventos simulados por apps ou agentes, nem um monitor ligado ou desligado, nem o fim do
+"Manter acordado". Se o brilho automático subir a tela embutida, o Folga a baixa de novo.
 
 **Escurecer sozinho após** (o "Protetor ativo") liga o "Manter acordado" sem limite de tempo e escurece a
 tela sozinho depois de 1 a 30 minutos sem mouse nem teclado, até você desligar. Se o Mac já estava acordado

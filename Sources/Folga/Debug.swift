@@ -11,15 +11,16 @@ enum Debug {
         if args.contains("--purge-test") { purgeTest(); return true }
         if args.contains("--awake-test") {
             let awake = KeepAwake()
-            let saved = awake.screenCanSleep
-            awake.screenCanSleep = ProcessInfo.processInfo.environment["FOLGA_SCREEN_OFF"] == "1"
-            defer { awake.screenCanSleep = saved }
             awake.addHalfHour()
             print("on \(awake.isOn) até \(awake.endsAt!) barra: \(awake.compactRemaining)")
             print([0, 45, 60, 61, 1799, 1800, 3540, 3600, 3601, 5400, 86400].map(KeepAwake.compact))
             RunLoop.main.run(until: .now.addingTimeInterval(6))
             awake.setOn(false)
             print("off \(awake.isOn)")
+            return true
+        }
+        if args.contains("--protector-probe") {   // reads only; never changes the brightness
+            print("tela embutida: \(ScreenProtector.builtIn.map(String.init) ?? "nenhuma") · brilho: \(ScreenProtector.brightness().map { String(format: "%.2f", $0) } ?? "ilegível") · telas: \(NSScreen.screens.count)")
             return true
         }
         if args.contains("--login-status") { print(SMAppService.mainApp.status.rawValue); return true }

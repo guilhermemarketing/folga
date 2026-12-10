@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.9</title>
+      <pubDate>Thu, 10 Dec 2026 23:58:14 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Novo visual com Liquid Glass (macOS 26) e duas abas: Espaço e Acordado (⌘1/⌘2).<br>Espaço: cada item mostra quanto dá para liberar agora; o círculo da seção escolhe todos; limpeza com um botão e uma confirmação só.<br>Acordado: anel que liga com um toque, durações de 30 min a sem limite e o cartão do Protetor de monitor.<br>Protetor de monitor: só mouse, trackpad ou teclado reais o desligam; eventos simulados por apps e agentes, troca de monitor e fim do Manter acordado não interrompem mais.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.9/Folga-1.9.dmg" type="application/octet-stream" sparkle:edSignature="z88IlPbbDHrnh2r7LE5sOjzkDZph5jJluaXEBCjKcf5Rv+4eJlHBLmPrnp+nVzOWqwcRZqPTCWR5JgklnEeWAA==" length="1568483"/>
+    </item>
+    <item>
       <title>Folga 1.8</title>
       <pubDate>Thu, 10 Dec 2026 23:02:11 +0000</pubDate>
       <sparkle:version>11</sparkle:version>

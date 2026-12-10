@@ -18,7 +18,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
     private var keyMonitor: Any?
     private var bag = Set<AnyCancellable>()
 
-    static let width: CGFloat = 340
+    static let width: CGFloat = panelWidth
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -36,6 +36,10 @@ final class MenuController: NSObject, NSApplicationDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _, _ in self?.updateButton() }
             .store(in: &bag)
+        awake.protector.$autoDim
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateButton() }
+            .store(in: &bag)
         updateButton()
     }
 
@@ -44,11 +48,11 @@ final class MenuController: NSObject, NSApplicationDelegate {
     private func updateButton() {
         guard let button = item?.button else { return }
         // Moon: "Protetor ativo". Cup + countdown: awake for a while. Drive + space: idle.
-        let symbol = awake.indefinite ? "moon.zzz.fill" : awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
+        let symbol = awake.protectorActive ? "moon.zzz.fill" : awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Folga")
         image?.isTemplate = true
         button.image = image
-        let text = awake.indefinite ? "" : awake.isOn ? awake.compactRemaining : store.disk.map { bytesShort($0.available) } ?? ""
+        let text = awake.indefinite ? (awake.protectorActive ? "" : "∞") : awake.isOn ? awake.compactRemaining : store.disk.map { bytesShort($0.available) } ?? ""
         button.title = text.isEmpty ? "" : " " + text
         button.toolTip = awake.indefinite ? "Folga · Protetor ativo (clique direito para desligar)" : "Folga"
     }
@@ -149,20 +153,35 @@ final class FolgaPanel: NSPanel {
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
 
-        let glass = NSVisualEffectView()
-        glass.material = .popover
-        glass.state = .active
-        glass.blendingMode = .behindWindow
-        glass.maskImage = Self.roundedMask(radius: 12)
         content.translatesAutoresizingMaskIntoConstraints = false
-        glass.addSubview(content)
+        if #available(macOS 26, *) {
+            // Liquid Glass, like the system's own menu bar extras.
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 22
+            let holder = NSView()
+            holder.addSubview(content)
+            Self.pin(content, to: holder)
+            glass.contentView = holder
+            contentView = glass
+        } else {
+            let glass = NSVisualEffectView()
+            glass.material = .popover
+            glass.state = .active
+            glass.blendingMode = .behindWindow
+            glass.maskImage = Self.roundedMask(radius: 12)
+            glass.addSubview(content)
+            Self.pin(content, to: glass)
+            contentView = glass
+        }
+    }
+
+    private static func pin(_ view: NSView, to parent: NSView) {
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
-            content.topAnchor.constraint(equalTo: glass.topAnchor),
-            content.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            view.topAnchor.constraint(equalTo: parent.topAnchor),
+            view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
         ])
-        contentView = glass
     }
 
     override var canBecomeKey: Bool { true }

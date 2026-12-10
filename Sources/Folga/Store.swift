@@ -3,8 +3,9 @@ import ServiceManagement
 
 @MainActor
 final class Store: ObservableObject {
-    enum Phase { case overview, review, confirm, cleaning, done(Cleaner.Result),
+    enum Phase { case overview, confirm, cleaning, done(Cleaner.Result),
                  purgeConfirm, purging, purgeDone(Purger.Result) }
+    enum Tab: String { case space, awake }
 
     @Published private(set) var disk = DiskInfo.current()
     @Published private(set) var reports: [AppReport] = []
@@ -12,6 +13,10 @@ final class Store: ObservableObject {
     @Published private(set) var lastScan: Date?
     @Published private(set) var runningIDs: Set<String> = []
     @Published var phase: Phase = .overview
+    /// Which side of the window is showing; remembered between openings.
+    @Published var tab: Tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .space {
+        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "tab") }
+    }
     @Published private(set) var purgeProgress: Purger.Progress?
     /// Second step of the purge confirmation: the risks were read and acknowledged.
     @Published var purgeRisksAccepted = false
@@ -77,7 +82,21 @@ final class Store: ObservableObject {
         if selected.contains(r.id) { selected.remove(r.id) } else { selected.insert(r.id) }
     }
 
-    var selectedReports: [AppReport] { reports.filter(isSelected) }
+    /// Picked and still on screen (a pick saved earlier may point at a row that is hidden now).
+    var selectedReports: [AppReport] { reports.filter { isSelected($0) && (hasWork($0) || $0.note != nil) } }
+
+    /// Picks or drops a whole section at once.
+    func setSelected(_ list: [AppReport], _ on: Bool) {
+        let ids = Set(list.map(\.id))
+        if on { selected.formUnion(ids) } else { selected.subtract(ids) }
+    }
+
+    /// Cache an open app holds that we could free by closing it.
+    func lockedCache(_ r: AppReport) -> Int64 {
+        isRunning(r) && includeCache && !quitRunning ? r.cacheSize : 0
+    }
+
+    var aiFreeable: Int64 { aiReports.reduce(0) { $0 + reclaimable($1, ignoringSelection: true) } }
 
     /// Caches of an open app only count when we're allowed to close it.
     func caches(for r: AppReport, ignoringSelection: Bool = false) -> [Entry] {

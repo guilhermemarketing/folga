@@ -12,7 +12,7 @@ Native SwiftUI · Apple silicon · macOS 14+ · auto-updates via Sparkle · MIT 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/folga-dark.png">
-    <img src="docs/images/folga-light.png" width="340" alt="Folga menu bar window: free disk space, AI apps and developer caches, keep awake timer">
+    <img src="docs/images/folga-light.png" width="360" alt="Folga menu bar window: free disk space, AI apps and developer caches, keep awake timer">
   </picture>
 </p>
 
@@ -44,8 +44,11 @@ tells you what is safe to remove, and removes only what you pick.
 - **Safe by design**: nothing is selected by default, double confirmation before anything is removed,
   Enter never triggers a cleanup, caches of running apps are left alone (or Folga closes and reopens
   the app, if you ask), old chats go to the Trash, and nothing outside your home folder is ever touched.
-- **Keep awake**: prevents display sleep, screen saver and idle lock for 30 min to 24 h, with
-  +30 min and reset buttons and a compact countdown in the menu bar (`2h15`, `29m`).
+- **Two sides, one glance**: **Space** (disk, what each app can free, one Clean button) and **Awake**
+  (a ring you tap to turn on, durations from 30 min to no limit, and the monitor protector). ⌘1 and ⌘2
+  switch sides; the window remembers the last one. Liquid Glass on macOS 26, materials before it.
+- **Keep awake**: prevents display sleep, screen saver and idle lock for 30 min, 1, 2, 4 or 8 h, or with
+  no limit, with a countdown ring and a compact countdown in the menu bar (`2h15`, `29m`, `∞`).
 - **Monitor protector**: blacks out every screen and turns the built-in display to minimum brightness,
   without sleeping or locking the session. The Mac keeps working (agents, downloads, cloud sessions) for
   the chosen time; move the mouse or press a key and everything is back as it was. **Active protector**
@@ -142,8 +145,10 @@ conta como conversa antiga (7, 30 ou 90 dias).
 
 ### O que ele limpa
 
-Clique nos itens da tela principal (o círculo vira ✓), toque em **Revisar limpeza**, escolha cache
-e/ou conversas, **Continuar** e, na segunda tela, **Limpar agora**. Enter nunca dispara a limpeza.
+Na aba **Espaço**, cada linha mostra quanto dá para liberar agora. Toque nos itens (o círculo vira ✓; o
+círculo do título de cada seção escolhe todos), toque em **Limpar …** e, na tela de confirmação, ajuste
+cache, conversas paradas (7, 30 ou 90 dias) e "Fechar e reabrir" antes de **Limpar agora**. Enter nunca
+dispara a limpeza. Em laranja, o cache que um app aberto segura ("+3 GB se fechar o app").
 A tabela acima (em inglês) lista cada item. O cache de um app aberto não é tocado (o Folga pode
 fechar, limpar e reabrir, se você pedir). Configurações, login, cookies, memórias e imagens geradas
 nunca são tocados.
@@ -159,17 +164,19 @@ do sistema voltam com o uso. Só vale antes de precisar de espaço livre de fato
 
 ### Manter acordado
 
-Liga/desliga, de 30 min a 24 h. Enquanto ligado, a tela não apaga, a proteção de tela não entra e a
-sessão não bloqueia por inatividade (⌃⌘Q continua funcionando). **+30 min** soma meia hora (desligado,
-liga por 30 min); **↺** volta para 30 min contando de agora. A barra de menus mostra o tempo restante.
+Na aba **Acordado**, toque no anel para ligar ou desligar, ou escolha 30 min, 1, 2, 4, 8 h ou ∞ (sem
+limite): escolher liga na hora, contando de agora. Enquanto ligado, a tela não apaga, a proteção de tela
+não entra e a sessão não bloqueia por inatividade (⌃⌘Q continua funcionando). A barra de menus e a aba
+mostram o tempo restante.
 
 **Protetor de monitor** escurece todas as telas e baixa o brilho da tela embutida ao mínimo, sem pôr a
 tela para dormir e sem bloquear a sessão. O Mac continua trabalhando (agentes, downloads, tarefas na nuvem)
 pelo tempo escolhido; ao mexer no mouse ou apertar uma tecla, tudo volta como estava, com o brilho de
 antes. Se o tempo acabar, o Mac volta a seguir seus ajustes de repouso e bloqueio.
 
-**Protetor ativo** liga o "Manter acordado" sem limite de tempo e escurece a tela sozinho depois de 1 a 30
-minutos sem mouse nem teclado, até você desligar. Não escurece enquanto outro app mantém a tela ligada
+**Escurecer sozinho após** (o "Protetor ativo") liga o "Manter acordado" sem limite de tempo e escurece a
+tela sozinho depois de 1 a 30 minutos sem mouse nem teclado, até você desligar. Se o Mac já estava acordado
+sem limite, desligar o Protetor ativo mantém o Mac acordado. Não escurece enquanto outro app mantém a tela ligada
 (vídeo, apresentação, chamada). Enquanto ligado, a barra de menus mostra uma lua. Clique com o botão direito
 no ícone da barra de menus para ligar ou desligar o Protetor ativo ou escurecer na hora.
 

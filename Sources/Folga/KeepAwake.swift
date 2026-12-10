@@ -10,6 +10,8 @@ final class KeepAwake: ObservableObject {
     @Published private(set) var isOn = false
     /// On with no end: "Protetor ativo" keeps the Mac awake until it is turned off.
     @Published private(set) var indefinite = false
+    /// The no-limit run was started by "Protetor ativo", so turning it off ends it too.
+    private var byProtector = false
     @Published private(set) var endsAt: Date?
     /// What the menu bar shows while on: "2h15", "29m", "40s".
     @Published private(set) var compactRemaining = ""
@@ -30,7 +32,27 @@ final class KeepAwake: ObservableObject {
     init() {
         let saved = UserDefaults.standard.integer(forKey: "awakeMinutes")
         minutes = saved == 0 ? 60 : min(max(saved, 30), Self.maxMinutes)
-        if protector.autoDim { start(indefinitely: true) }
+        if protector.autoDim { start(indefinitely: true); byProtector = true }
+    }
+
+    /// Duration chips: minutes, or nil for no limit. Starts when off; counts again from now when on.
+    func run(minutes value: Int?) {
+        byProtector = false
+        if let value {
+            minutes = value
+            if isOn { startedAt = .now; indefinite = false; schedule() } else { start() }
+        } else if isOn {
+            indefinite = true
+            scheduleIndefinite()
+        } else {
+            start(indefinitely: true)
+        }
+    }
+
+    /// Menu bar and window symbol: moon for the active protector, cup while awake.
+    var symbol: String {
+        if protector.autoDim { return "moon.zzz.fill" }
+        return isOn ? "cup.and.saucer.fill" : "cup.and.saucer"
     }
 
     /// "Protetor ativo": awake with no time limit, and the screen darkens by itself when idle.
@@ -39,7 +61,13 @@ final class KeepAwake: ObservableObject {
     func setProtectorActive(_ on: Bool) {
         objectWillChange.send()
         protector.autoDim = on
-        if on { start(indefinitely: true) } else if indefinite { stop() }
+        if on {
+            guard !(isOn && indefinite) else { return }   // already awake with no limit: keep it after
+            byProtector = true
+            if isOn { indefinite = true; scheduleIndefinite() } else { start(indefinitely: true) }
+        } else if byProtector {
+            stop()
+        }
     }
 
     func setOn(_ on: Bool) {
@@ -117,6 +145,7 @@ final class KeepAwake: ObservableObject {
         // Turning keep-awake off also turns "Protetor ativo" off.
         if protector.autoDim { protector.autoDim = false }
         indefinite = false
+        byProtector = false
         isOn = false
         endsAt = nil
     }

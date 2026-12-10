@@ -17,6 +17,21 @@ enum Debug {
             RunLoop.main.run(until: .now.addingTimeInterval(6))
             awake.setOn(false)
             print("off \(awake.isOn)")
+            // Duration chips and "Protetor ativo" (30 min of idleness, so nothing darkens).
+            let state = { (label: String) in
+                print("\(label): on \(awake.isOn) · sem limite \(awake.indefinite) · \(awake.minutes) min · fim \(awake.endsAt.map { "\($0)" } ?? "—") · protetor \(awake.protectorActive)")
+            }
+            let saved = awake.protector.autoMinutes
+            awake.protector.autoMinutes = 30
+            awake.run(minutes: 120); state("chip 2 h")
+            awake.run(minutes: nil); state("chip ∞")
+            awake.setProtectorActive(true); state("protetor liga (já ∞)")
+            awake.setProtectorActive(false); state("protetor desliga (∞ fica)")
+            awake.setOn(false); state("desliga")
+            awake.setProtectorActive(true); state("protetor liga (desligado)")
+            awake.run(minutes: 60); state("chip 1 h com protetor")
+            awake.setOn(false); state("desliga")
+            awake.protector.autoMinutes = saved
             return true
         }
         if args.contains("--active-test") {   // 30 min of idleness, so the test never darkens the screen
@@ -125,13 +140,14 @@ enum Debug {
     static func snapshot(to dir: URL) {
         _ = NSApplication.shared
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        glassEnabled = false
         let store = Store()
         let awake = KeepAwake()
         let updater = Updater()
         wait { await store.refresh() }
         while store.scanning || store.reports.isEmpty { RunLoop.main.run(until: .now.addingTimeInterval(0.1)) }
         let phases: [(String, Store.Phase)] = [
-            ("overview", .overview), ("review", .review), ("confirm", .confirm), ("cleaning", .cleaning),
+            ("overview", .overview), ("confirm", .confirm), ("cleaning", .cleaning),
             ("done", .done(Cleaner.Result(deleted: 2_400_000_000, trashed: 512_000_000, failures: 0))),
             ("purge-confirm", .purgeConfirm), ("purging", .purging),
             ("purge-done", .purgeDone(Purger.Result(freeBefore: 66_000_000_000, freeAfter: 104_000_000_000,
@@ -145,9 +161,11 @@ enum Debug {
             for r in store.reports where store.isSelected(r) != (appearance == .darkAqua && darkPicks.contains(r.id)) {
                 store.toggle(r)
             }
-            for (name, phase) in phases {
+            for (name, phase) in phases + [("awake", .overview)] {
                 store.phase = phase
+                store.tab = name == "awake" ? .awake : .space
                 let view = NSHostingView(rootView: RootView().environmentObject(store).environmentObject(awake).environmentObject(updater)
+                    .environment(\.controlActiveState, .key)
                     .background(Color(nsColor: .windowBackgroundColor)))
                 view.appearance = NSAppearance(named: appearance)
                 view.frame.size = view.fittingSize

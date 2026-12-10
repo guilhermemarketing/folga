@@ -46,3 +46,9 @@
 - **Achado:** o Chrome do agente do Antigravity (`~/.gemini/antigravity-browser-profile`) guarda o modelo Gemini Nano (`OptGuideOnDeviceModel`, ~4 GB) e caches Chromium; o Claude usa `Cache.noindex`/`Code Cache.noindex` e `Partitions/*/`; versões antigas de extensões ficam em `~/.antigravity*/extensions`.
 - **Solução:** regras `contentsInEach` (partições) e `olderExtensions` (ID = nome até o "-" seguido de dígito).
 - **Fora de escopo:** `vm_bundles` do Claude (~12 GB, imagem da VM com dados de sessão), `~/.codex/thread_history_*.sqlite` (histórico) e imagens geradas não são cache.
+
+## 2026-12-10 — "Liberar purgável" da 1.5 travou o Mac e o desligamento
+- **Problema:** depois de liberar o purgável, o Folga não fechava; ao desligar, o Mac ficou em tela preta até forçar no botão físico.
+- **Causa confirmada:** o arquivo de pressão era pré-alocado (`F_PREALLOCATE`) e depois estendido com `ftruncate` por cima dos blocos, e só então fechado e apagado. Blocos alocados e nunca escritos dentro do tamanho do arquivo obrigam o APFS a gravar zeros ao liberar o vnode (`apfs_vnop_inactive` → `apfs_flush_allocated_unwritten_ranges`), no kernel e segurando uma trava do sistema de arquivos. Com dezenas de GB e o disco quase cheio, o processo ficou impossível de encerrar e o `sync` do desligamento esperou por ele (relatório `shutdown_stall`). Reproduzido no SSD: 5 GB nessa ordem levam 1,8 s para fechar; sem `ftruncate`, 0 s.
+- **Solução:** reservar além do fim de um arquivo vazio, apagado logo depois de aberto (`unlink` antes de reservar), sem nunca estender nem escrever. Fechar ou matar o processo solta tudo na hora. Piso subiu para 6 GB; pedaços menores perto do piso. Testado no SSD: 100 GB em 1,4 s; 474 GB até o piso em 24,6 s; `kill -9` no meio devolve o espaço em 1 s, sem sobras.
+- **Prevenção:** testar operações de disco no tamanho real (dezenas de GB) e com o processo morto no meio; nunca combinar pré-alocação com aumento do tamanho do arquivo.

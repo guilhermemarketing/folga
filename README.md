@@ -78,7 +78,7 @@ Updates arrive automatically after that. The UI is in Brazilian Portuguese for n
 
 macOS counts purgeable space as available, and frees it by itself when the disk fills up. **Free up…**
 does it now, like other cleaners: it thins local Time Machine snapshots, then fills the disk with a
-temporary file (never below 2 GB free) so macOS purges, and deletes the file. It deletes nothing of
+temporary reservation (never below 6 GB free) so macOS purges, and drops it. It deletes nothing of
 yours directly, but it has side effects you confirm first: iCloud Drive files may leave the Mac (they
 download again when opened), local snapshots go away, the disk is nearly full for a few minutes, and
 system caches come back with use. Only worth it right before you need real free space.
@@ -141,8 +141,8 @@ nunca são tocados.
 ### Espaço purgável
 
 O macOS conta o purgável como disponível e o libera sozinho quando o disco enche. **Liberar…** faz isso
-agora: afina os instantâneos locais do Time Machine, enche o disco com um arquivo temporário (sem nunca
-deixar menos de 2 GB livres) para o macOS purgar e apaga o arquivo. Nada seu é apagado diretamente, mas
+agora: afina os instantâneos locais do Time Machine, reserva o espaço livre temporariamente (sem nunca
+deixar menos de 6 GB livres) para o macOS purgar e solta a reserva. Nada seu é apagado diretamente, mas
 há efeitos colaterais, que você confirma antes: arquivos do iCloud Drive podem sair do Mac (voltam a ser
 baixados ao abrir), os instantâneos locais somem, o disco fica quase cheio por alguns minutos e os caches
 do sistema voltam com o uso. Só vale antes de precisar de espaço livre de fato.
@@ -163,7 +163,7 @@ swift build -c release
 .build/release/Folga --snapshot /tmp/folga    # renderiza as telas em PNG (claro e escuro)
 .build/release/Folga --awake-test             # liga por 6s; confira com: pmset -g assertions
 FOLGA_HOME=/tmp/casa-falsa .build/release/Folga --clean-test   # limpeza só numa home falsa
-FOLGA_HOME=<pasta em outro disco> FOLGA_PURGE_LIMIT_GB=3 .build/release/Folga --purge-test  # pressão de disco limitada
+FOLGA_HOME=<pasta em outro disco> FOLGA_PURGE_FORCE=1 FOLGA_PURGE_LIMIT_GB=0 .build/release/Folga --purge-test  # reserva até o piso
 FOLGA_SCRATCH=<pasta> ./scripts/build.sh      # build fora de .build (ex.: SSD externo)
 ./scripts/build.sh                            # dist/Folga.app
 ./scripts/make-dmg.sh                         # dist/Folga-<versão>.dmg

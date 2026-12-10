@@ -11,7 +11,7 @@ Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.
 - `Shell.swift` — roda CLIs (docker, pnpm) com PATH próprio; `Docker` (df/prune).
 - `Updater.swift` — Sparkle (só ativo em build empacotado, que tem `SUFeedURL`).
 - `Scanner.swift` — medição (tamanho alocado + última modificação), `DiskInfo`, `FOLGA_HOME`.
-- `Purger.swift` — espaço purgável: afina snapshots locais (`tmutil`), pressiona o disco com arquivo temporário (piso de 2 GB livres) e o apaga; sobra de execução interrompida é removida ao abrir.
+- `Purger.swift` — espaço purgável: afina snapshots locais (`tmutil`) e reserva espaço livre até um piso de 6 GB para o macOS purgar. A reserva é pré-alocação além do fim de um arquivo vazio e já apagado: nunca usar `ftruncate`/escrita nela (o APFS grava zeros em blocos alocados e não escritos ao fechar e trava o disco, ver aprendizados de 2026-12-10).
 - `Cleaner.swift` — cache é apagado; conversas vão para o Lixo; `isSafe` bloqueia tudo fora da home; fechar/reabrir apps.
 - `Store.swift` — estado (seleção de IAs, opções, fases overview → review → confirm → cleaning → done).
 - `KeepAwake.swift` — asserções IOKit (display sleep + user activity a cada 20s), contador da barra de menus.
@@ -25,7 +25,7 @@ Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.
 - Cache de app aberto não é tocado, salvo com "Fechar e reabrir".
 - UI em português (pt-BR), minimalista.
 - Nunca versionar `.keys/`, `.p12` ou a chave EdDSA privada. Publicar só com `scripts/release.sh` (incrementa appcast; `BUILD_NUMBER` sempre sobe).
-- Nunca rodar "Liberar purgável" no disco real para testar: tira arquivos do iCloud do Mac. Use `--purge-test` com `FOLGA_HOME` em outro disco.
+- Nunca rodar "Liberar purgável" no disco real para testar: tira arquivos do iCloud do Mac. Use `--purge-test` com `FOLGA_HOME` em outro disco, em escala (`FOLGA_PURGE_FORCE=1 FOLGA_PURGE_LIMIT_GB=0` vai até o piso) e matando o processo no meio.
 - Modelos HF: arquivos são symlinks para `hub/blobs`; só apagar blobs referenciados por um único modelo.
 
 ## Verificar

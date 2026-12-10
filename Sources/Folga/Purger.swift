@@ -1,8 +1,15 @@
 import Foundation
 
 /// Frees purgeable space the way macOS does when a disk runs low: it thins local Time Machine
-/// snapshots, then fills the disk with a temporary file so the system purges iCloud copies and
-/// caches, and deletes the file. Nothing of the user's is deleted directly.
+/// snapshots, then reserves free space so the system purges iCloud copies and caches, and
+/// releases the reservation. Nothing of the user's is deleted directly.
+///
+/// The reservation is blocks preallocated past the end of an empty, already-unlinked file:
+/// - never extend the file over them (no ftruncate, no writes): blocks inside the file's size
+///   that were never written must be zero-filled by APFS when the file is closed. That is what
+///   froze the Mac in 1.5 — tens of GB of zeros written in the kernel, holding a file-system lock;
+/// - the file is unlinked right after opening, so closing it (or the app dying) just drops the
+///   blocks, instantly, and nothing is ever left on disk.
 enum Purger {
     struct Progress: Sendable {
         var free: Int64
@@ -20,6 +27,7 @@ enum Purger {
         var purgeableLeft: Int64
         var cancelled = false
         var failed = false
+        var seconds: Double = 0
         var gained: Int64 { max(freeAfter - freeBefore, 0) }
     }
 
@@ -30,27 +38,30 @@ enum Purger {
         func set() { lock.withLock { on = true } }
     }
 
-    /// Free space never goes below this while we press, so other apps can still write.
-    static let floor: Int64 = 2_000_000_000
-    static let chunk: Int64 = 1_000_000_000
+    /// Free space never goes below this while we press: room for swap and apps that write.
+    static let floor: Int64 = 6_000_000_000
+    /// Reserved per step; smaller close to the floor so each kernel call stays short.
+    static let chunk: Int64 = 2_000_000_000
+    static let smallChunk: Int64 = 256_000_000
     /// Below this, what's left is not worth pressing for.
     static let enough: Int64 = 300_000_000
 
-    static var pressureFile: URL {
-        Scanner.home.appendingPathComponent("Library/Caches/marketing.gui.folga/pressure.tmp")
+    static var folder: URL {
+        Scanner.home.appendingPathComponent("Library/Caches/marketing.gui.folga")
     }
+    /// 1.5 kept a real file here; remove it if a run of that version was interrupted.
+    static var legacyFile: URL { folder.appendingPathComponent("pressure.tmp") }
 
-    /// A crash mid-run would leave the file behind; the app calls this on launch.
     static func removeLeftover() {
-        try? FileManager.default.removeItem(at: pressureFile)
+        try? FileManager.default.removeItem(at: legacyFile)
     }
 
-    /// `limit` caps how much is allocated (tests). `maxSeconds` bounds the whole run.
-    static func run(limit: Int64? = nil, maxSeconds: Double = 300, cancel: Cancel = Cancel(),
-                    report: @Sendable (Progress) -> Void = { _ in }) -> Result {
-        let dir = pressureFile.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        guard let start = DiskInfo.current(at: dir) else {
+    /// `limit` caps the reservation and `force` presses even with nothing purgeable (tests).
+    static func run(limit: Int64? = nil, force: Bool = false, maxSeconds: Double = 180,
+                    cancel: Cancel = Cancel(), report: @Sendable (Progress) -> Void = { _ in }) -> Result {
+        let started = Date.now
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let start = DiskInfo.current(at: folder) else {
             return Result(freeBefore: 0, freeAfter: 0, purgeableLeft: 0, failed: true)
         }
 
@@ -59,60 +70,53 @@ enum Purger {
             _ = Shell.run("tmutil", ["thinlocalsnapshots", "/", "999999999999999", "4"], timeout: 120)
         }
 
-        let fd = open(pressureFile.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
+        let path = folder.appendingPathComponent("pressure-\(getpid()).tmp").path
+        let fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0o600)
         guard fd >= 0 else {
             return Result(freeBefore: start.free, freeAfter: start.free, purgeableLeft: start.purgeable, failed: true)
         }
-        var allocated: Int64 = 0
+        unlink(path)   // from here on the space lives only as long as `fd`
+
+        var reserved: Int64 = 0
         var waited = 0
         var cancelled = false
-        let deadline = Date.now.addingTimeInterval(maxSeconds)
+        var failed = false
+        let deadline = started.addingTimeInterval(maxSeconds)
 
         while Date.now < deadline {
             if cancel.isOn { cancelled = true; break }
-            guard let now = DiskInfo.current(at: dir) else { break }
+            guard let now = DiskInfo.current(at: folder) else { break }
             report(Progress(free: now.free, purgeable: now.purgeable, startPurgeable: start.purgeable))
-            if limit == nil && now.purgeable < enough { break }   // tests press up to the limit
-            if let limit, allocated >= limit { break }
+            if !force && now.purgeable < enough { break }
+            if let limit, reserved >= limit { break }
 
             let room = now.free - floor
-            if room > 64_000_000 {
-                let n = min(chunk, room, limit.map { $0 - allocated } ?? .max)
-                guard grow(fd, from: allocated, by: n) else { break }
-                allocated += n
+            if room > smallChunk {
+                var n = min(room > 4 * chunk ? chunk : smallChunk, room)
+                if let limit { n = min(n, limit - reserved) }
+                guard reserve(fd, n) else { failed = reserved == 0; break }
+                reserved += n
                 waited = 0
                 continue
             }
-            // Near the floor: give macOS time to purge. Stop after 20s without new room.
+            // At the floor: give macOS time to purge. Stop after 20s without new room.
             waited += 1
             if waited > 40 { break }
             Thread.sleep(forTimeInterval: 0.5)
         }
 
-        close(fd)
-        removeLeftover()
+        close(fd)   // unlinked and never written: the blocks are dropped, no zero-fill
         Thread.sleep(forTimeInterval: 1)
-        let end = DiskInfo.current(at: dir)
+        let end = DiskInfo.current(at: folder)
         return Result(freeBefore: start.free, freeAfter: end?.free ?? start.free,
-                      purgeableLeft: end?.purgeable ?? start.purgeable, cancelled: cancelled)
+                      purgeableLeft: end?.purgeable ?? start.purgeable,
+                      cancelled: cancelled, failed: failed, seconds: Date.now.timeIntervalSince(started))
     }
 
-    /// Reserves real blocks: preallocation when the file system supports it, zeros otherwise.
-    private static func grow(_ fd: Int32, from offset: Int64, by length: Int64) -> Bool {
+    /// Preallocates `length` more bytes past the physical end of the file, without touching its size.
+    private static func reserve(_ fd: Int32, _ length: Int64) -> Bool {
         var store = fstore_t(fst_flags: UInt32(F_ALLOCATEALL), fst_posmode: Int32(F_PEOFPOSMODE),
                              fst_offset: 0, fst_length: off_t(length), fst_bytesalloc: 0)
-        if fcntl(fd, F_PREALLOCATE, &store) != -1 {
-            return ftruncate(fd, off_t(offset + length)) == 0
-        }
-        let block = 8 << 20
-        let zeros = [UInt8](repeating: 0, count: block)
-        var written: Int64 = 0
-        while written < length {
-            let n = Int(min(Int64(block), length - written))
-            let r = zeros.withUnsafeBytes { pwrite(fd, $0.baseAddress, n, off_t(offset + written)) }
-            if r <= 0 { return false }
-            written += Int64(r)
-        }
-        return true
+        return fcntl(fd, F_PREALLOCATE, &store) != -1
     }
 }

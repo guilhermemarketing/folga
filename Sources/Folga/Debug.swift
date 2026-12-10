@@ -57,20 +57,26 @@ enum Debug {
     }
 
     /// Exercises the purge pressure loop, only inside a fake FOLGA_HOME (ideally on another disk).
-    /// FOLGA_PURGE_LIMIT_GB caps the temporary file (default 3).
+    /// FOLGA_PURGE_LIMIT_GB caps the reservation (default 3; 0 = down to the floor).
+    /// FOLGA_PURGE_FORCE=1 presses even when nothing is purgeable, to test a nearly full disk.
     static func purgeTest() {
         guard Scanner.isSandboxedHome else { print("FOLGA_HOME obrigatório"); return }
-        let gb = Double(ProcessInfo.processInfo.environment["FOLGA_PURGE_LIMIT_GB"] ?? "3") ?? 3
-        let limit = Int64(gb * 1e9)
-        let dir = Purger.pressureFile.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let before = DiskInfo.current(at: dir)!
+        let env = ProcessInfo.processInfo.environment
+        let gb = Double(env["FOLGA_PURGE_LIMIT_GB"] ?? "3") ?? 3
+        let limit: Int64? = gb > 0 ? Int64(gb * 1e9) : nil
+        try? FileManager.default.createDirectory(at: Purger.folder, withIntermediateDirectories: true)
+        let before = DiskInfo.current(at: Purger.folder)!
         print("antes: livre \(bytes(before.free)) · purgável \(bytes(before.purgeable))")
         final class Low: @unchecked Sendable { var free = Int64.max }
         let low = Low()
-        let r = Purger.run(limit: limit, maxSeconds: 60) { p in low.free = min(low.free, p.free) }
-        print("menor livre durante: \(bytes(low.free)) (queda \(bytes(before.free - low.free)))")
-        print("depois: livre \(bytes(r.freeAfter)) · arquivo existe: \(FileManager.default.fileExists(atPath: Purger.pressureFile.path)) · cancelado \(r.cancelled) · falhou \(r.failed)")
+        let r = Purger.run(limit: limit, force: env["FOLGA_PURGE_FORCE"] == "1", maxSeconds: 90) { p in
+            low.free = min(low.free, p.free)
+        }
+        let left = (try? FileManager.default.contentsOfDirectory(atPath: Purger.folder.path)) ?? []
+        print("menor livre durante: \(bytes(low.free)) (reservado ≈ \(bytes(before.free - low.free)))")
+        print(String(format: "depois: livre %@ · %.1fs · sobras: %@ · cancelado %@ · falhou %@",
+                     bytes(r.freeAfter), r.seconds, left.isEmpty ? "nenhuma" : left.joined(separator: ","),
+                     String(r.cancelled), String(r.failed)))
     }
 
     /// Runs inside the real app: opens the menu bar window, expands and collapses

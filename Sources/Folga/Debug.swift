@@ -11,6 +11,9 @@ enum Debug {
         if args.contains("--purge-test") { purgeTest(); return true }
         if args.contains("--awake-test") {
             let awake = KeepAwake()
+            let saved = awake.screenCanSleep
+            awake.screenCanSleep = ProcessInfo.processInfo.environment["FOLGA_SCREEN_OFF"] == "1"
+            defer { awake.screenCanSleep = saved }
             awake.addHalfHour()
             print("on \(awake.isOn) até \(awake.endsAt!) barra: \(awake.compactRemaining)")
             print([0, 45, 60, 61, 1799, 1800, 3540, 3600, 3601, 5400, 86400].map(KeepAwake.compact))

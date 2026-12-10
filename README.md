@@ -46,6 +46,9 @@ tells you what is safe to remove, and removes only what you pick.
   the app, if you ask), old chats go to the Trash, and nothing outside your home folder is ever touched.
 - **Keep awake**: prevents display sleep, screen saver and idle lock for 30 min to 24 h, with
   +30 min and reset buttons and a compact countdown in the menu bar (`2h15`, `29m`).
+- **Monitor protector**: turns the display off now while the Mac keeps working (agents, downloads,
+  cloud sessions) for the chosen time. "Let the display sleep" makes keep-awake hold only the system,
+  so the display, screen saver and lock follow your settings. Saves power and spares the panel.
 - **Auto-updates** through [Sparkle](https://sparkle-project.org), with EdDSA-signed releases.
 
 ### Install
@@ -156,6 +159,12 @@ do sistema voltam com o uso. Só vale antes de precisar de espaço livre de fato
 Liga/desliga, de 30 min a 24 h. Enquanto ligado, a tela não apaga, a proteção de tela não entra e a
 sessão não bloqueia por inatividade (⌃⌘Q continua funcionando). **+30 min** soma meia hora (desligado,
 liga por 30 min); **↺** volta para 30 min contando de agora. A barra de menus mostra o tempo restante.
+
+**Protetor de monitor** apaga a tela na hora e mantém o Mac trabalhando pelo tempo escolhido: agentes,
+downloads e tarefas na nuvem continuam, a tela economiza energia e o painel descansa. Mexa no mouse para
+voltar. Com **Deixar a tela apagar** marcado, o "Manter acordado" segura só o Mac: a tela, a proteção de
+tela e o bloqueio seguem seus ajustes. A barra de menus mostra uma lua nesse modo. Se você mandar o Mac
+dormir (menu  → Repouso), ele dorme.
 
 ### Desenvolvimento
 

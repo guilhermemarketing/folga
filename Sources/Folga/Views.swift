@@ -520,14 +520,29 @@ struct AwakeSection: View {
                 Label {
                     Text("Manter acordado").font(.headline)
                 } icon: {
-                    Image(systemName: awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+                    Image(systemName: awake.symbol)
                         .foregroundStyle(awake.isOn ? Color.accentColor : .secondary)
                 }
                 Spacer()
                 Toggle("Manter acordado", isOn: Binding(get: { awake.isOn }, set: { awake.setOn($0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
-            .help("Impede que a tela apague, a proteção de tela entre e a sessão bloqueie.")
+            .help(awake.screenCanSleep
+                  ? "Impede que o Mac durma. A tela apaga e bloqueia normalmente; downloads, builds e agentes continuam rodando."
+                  : "Impede que a tela apague, a proteção de tela entre e a sessão bloqueie.")
+
+            HStack(spacing: 8) {
+                Toggle("Deixar a tela apagar", isOn: $awake.screenCanSleep)
+                    .toggleStyle(.checkbox).controlSize(.small)
+                    .help("A tela apaga e bloqueia como de costume, mas o Mac não dorme: tarefas em segundo plano, downloads e sessões na nuvem continuam.")
+                Spacer()
+                Button { awake.protectScreen() } label: {
+                    Label("Protetor de monitor", systemImage: "moon.zzz")
+                }
+                .controlSize(.small)
+                .help("Apaga a tela agora e mantém o Mac trabalhando pelo tempo escolhido. Economiza energia e poupa o monitor; mexa no mouse para voltar.")
+            }
+            .font(.caption)
 
             Slider(value: Binding(get: { Double(awake.minutes) }, set: { awake.choose(Int($0.rounded())) }),
                    in: 30...Double(KeepAwake.maxMinutes)) {

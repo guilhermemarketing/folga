@@ -35,6 +35,10 @@ final class MenuController: NSObject, NSApplicationDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _ in self?.updateButton() }
             .store(in: &bag)
+        awake.$screenCanSleep
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateButton() }
+            .store(in: &bag)
         updateButton()
     }
 
@@ -42,7 +46,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
 
     private func updateButton() {
         guard let button = item?.button else { return }
-        let symbol = awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
+        let symbol = awake.isOn ? awake.symbol : "internaldrive"
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Folga")
         image?.isTemplate = true
         button.image = image

@@ -15,7 +15,7 @@ Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.
 - `Cleaner.swift` — cache é apagado (pastas somente leitura, como o cache de módulos do Go, ganham permissão de escrita antes); conversas vão para o Lixo; `isSafe` bloqueia tudo fora da home; fechar/reabrir apps.
 - `Store.swift` esconde itens sem cache nem conversas antigas (`hasWork`); a barra de armazenamento continua com todas as IAs instaladas.
 - `Store.swift` — estado (seleção de IAs, opções, fases overview → review → confirm → cleaning → done).
-- `KeepAwake.swift` — asserções IOKit (display sleep + user activity a cada 20s), contador da barra de menus.
+- `KeepAwake.swift` — asserções IOKit (display sleep + user activity a cada 20s), contador da barra de menus. Com `screenCanSleep` ("Deixar a tela apagar") segura só `PreventUserIdleSystemSleep`, sem atividade; "Protetor de monitor" liga esse modo e roda `pmset displaysleepnow`. Testar com `FOLGA_SCREEN_OFF=1 … --awake-test`.
 - `Views.swift` — todas as telas. `MenuController.swift` — item de status + janela própria (NSPanel) com topo preso sob a barra; `--panel-probe` mede o vão. `Debug.swift` — flags de linha de comando.
 - `README.md` bilíngue (EN para SEO + PT), `CONTRIBUTING.md`, licença MIT.
 

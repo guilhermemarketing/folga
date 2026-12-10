@@ -1,7 +1,9 @@
 import Foundation
 import IOKit.pwr_mgt
 
-/// Keeps the display (and so the screen lock) from kicking in for a while.
+/// Keeps the Mac awake for a while. By default the display stays on too (no screen saver, no
+/// lock); with `screenCanSleep` only the system stays awake: the display sleeps and locks as
+/// usual, while downloads, builds and agents keep running.
 @MainActor
 final class KeepAwake: ObservableObject {
     static let steps = [30] + Array(1...24).map { $0 * 60 }   // minutes
@@ -15,9 +17,17 @@ final class KeepAwake: ObservableObject {
     @Published private(set) var minutes: Int {
         didSet { UserDefaults.standard.set(minutes, forKey: "awakeMinutes") }
     }
+    /// Let the display sleep (and the screen lock) while the Mac itself stays awake.
+    @Published var screenCanSleep: Bool {
+        didSet {
+            UserDefaults.standard.set(screenCanSleep, forKey: "awakeScreenCanSleep")
+            if isOn { applyAssertions(); schedule() }
+        }
+    }
     private var startedAt = Date.now
 
     private var displayAssertion: IOPMAssertionID = 0
+    private var systemAssertion: IOPMAssertionID = 0
     private var activityAssertion: IOPMAssertionID = 0
     private var ticker: Timer?
     private var endTimer: Timer?
@@ -26,6 +36,24 @@ final class KeepAwake: ObservableObject {
     init() {
         let saved = UserDefaults.standard.integer(forKey: "awakeMinutes")
         minutes = saved == 0 ? 60 : min(max(saved, 30), Self.maxMinutes)
+        screenCanSleep = UserDefaults.standard.bool(forKey: "awakeScreenCanSleep")
+    }
+
+    /// Monitor protector: the Mac keeps working (for the chosen time) and the display goes dark now.
+    /// Saves power and spares the panel while agents, downloads and cloud tasks run.
+    func protectScreen() {
+        screenCanSleep = true
+        if !isOn { start() }
+        // Wait for the click to settle, or the mouse event wakes the display right back up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            _ = Shell.run("pmset", ["displaysleepnow"], timeout: 10)
+        }
+    }
+
+    /// Menu bar and section symbol.
+    var symbol: String {
+        guard isOn else { return "cup.and.saucer" }
+        return screenCanSleep ? "moon.zzz.fill" : "cup.and.saucer.fill"
     }
 
     func setOn(_ on: Bool) {
@@ -61,18 +89,37 @@ final class KeepAwake: ObservableObject {
 
     private func start() {
         startedAt = .now
-        if displayAssertion == 0 {
-            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                                        IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                        "Folga: manter a tela acordada" as CFString, &displayAssertion)
-        }
         isOn = true
+        applyAssertions()
         schedule()
     }
 
+    /// Display mode holds the display awake (which keeps the system awake too); screen-off mode
+    /// holds only the system, so the display, screen saver and lock follow the user's settings.
+    private func applyAssertions() {
+        if screenCanSleep {
+            release(&displayAssertion)
+            release(&activityAssertion)
+            create(kIOPMAssertionTypePreventUserIdleSystemSleep, "Folga: Mac acordado com a tela apagada", &systemAssertion)
+        } else {
+            release(&systemAssertion)
+            create(kIOPMAssertionTypePreventUserIdleDisplaySleep, "Folga: manter a tela acordada", &displayAssertion)
+        }
+    }
+
+    private func create(_ type: String, _ name: String, _ id: inout IOPMAssertionID) {
+        guard id == 0 else { return }
+        IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), name as CFString, &id)
+    }
+
+    private func release(_ id: inout IOPMAssertionID) {
+        if id != 0 { IOPMAssertionRelease(id); id = 0 }
+    }
+
     private func stop() {
-        if displayAssertion != 0 { IOPMAssertionRelease(displayAssertion); displayAssertion = 0 }
-        if activityAssertion != 0 { IOPMAssertionRelease(activityAssertion); activityAssertion = 0 }
+        release(&displayAssertion)
+        release(&systemAssertion)
+        release(&activityAssertion)
         ticker?.invalidate(); ticker = nil
         endTimer?.invalidate(); endTimer = nil
         clock?.invalidate(); clock = nil
@@ -84,7 +131,7 @@ final class KeepAwake: ObservableObject {
     private func schedule() {
         endsAt = startedAt.addingTimeInterval(Double(minutes) * 60)
         ticker?.invalidate()
-        pokeActivity()
+        if !screenCanSleep { pokeActivity() }
         // Also tell the system the user is "active" so the screen saver and its lock stay away.
         ticker = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -119,7 +166,7 @@ final class KeepAwake: ObservableObject {
 
     private func tick() {
         guard let end = endsAt, end > .now else { stop(); return }
-        pokeActivity()
+        if !screenCanSleep { pokeActivity() }
     }
 
     private func pokeActivity() {

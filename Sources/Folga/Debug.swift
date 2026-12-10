@@ -19,8 +19,20 @@ enum Debug {
             print("off \(awake.isOn)")
             return true
         }
+        if args.contains("--active-test") {   // 30 min of idleness, so the test never darkens the screen
+            let awake = KeepAwake()
+            let minutes = awake.protector.autoMinutes
+            awake.protector.autoMinutes = 30
+            awake.setProtectorActive(true)
+            print("ativo: on \(awake.isOn) · sem limite \(awake.indefinite) · fim \(awake.endsAt.map { "\($0)" } ?? "nenhum") · barra '\(awake.compactRemaining)'")
+            RunLoop.main.run(until: .now.addingTimeInterval(4))
+            awake.setProtectorActive(false)
+            print("desligado: on \(awake.isOn) · sem limite \(awake.indefinite) · protetor ativo \(awake.protectorActive)")
+            awake.protector.autoMinutes = minutes
+            return true
+        }
         if args.contains("--protector-probe") {   // reads only; never changes the brightness
-            print("tela embutida: \(ScreenProtector.builtIn.map(String.init) ?? "nenhuma") · brilho: \(ScreenProtector.brightness().map { String(format: "%.2f", $0) } ?? "ilegível") · telas: \(NSScreen.screens.count)")
+            print("tela embutida: \(ScreenProtector.builtIn.map(String.init) ?? "nenhuma") · brilho: \(ScreenProtector.brightness().map { String(format: "%.2f", $0) } ?? "ilegível") · telas: \(NSScreen.screens.count) · parado há \(String(format: "%.0f", ScreenProtector.idleSeconds))s · outro app segura a tela: \(ScreenProtector.othersHoldDisplay())")
             return true
         }
         if args.contains("--login-status") { print(SMAppService.mainApp.status.rawValue); return true }

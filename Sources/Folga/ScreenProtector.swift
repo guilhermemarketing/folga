@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 
 /// Monitor protector: every screen goes black and the built-in display drops to minimum
 /// brightness, while "Manter acordado" keeps the display from really sleeping. Nothing sleeps,
@@ -7,6 +8,22 @@ import AppKit
 @MainActor
 final class ScreenProtector: ObservableObject {
     @Published private(set) var isOn = false
+    /// Started by the idle watcher rather than the button.
+    private(set) var isAuto = false
+
+    /// Automatic mode: darkens by itself after `autoMinutes` without mouse or keyboard.
+    @Published var autoDim: Bool {
+        didSet { UserDefaults.standard.set(autoDim, forKey: "autoDim"); watch() }
+    }
+    @Published var autoMinutes: Int {
+        didSet { UserDefaults.standard.set(autoMinutes, forKey: "autoDimMinutes") }
+    }
+    static let autoChoices = [1, 2, 5, 10, 15, 30]
+
+    private var watcher: Timer?
+    private var displayAssertion: IOPMAssertionID = 0
+    private var activityAssertion: IOPMAssertionID = 0
+    private var poker: Timer?
     private var windows: [NSWindow] = []
     private var monitors: [Any] = []
     private var armedAt = Date.distantFuture
@@ -15,11 +32,56 @@ final class ScreenProtector: ObservableObject {
     /// Brightness to restore, saved on disk too, so a crash never leaves the screen dark.
     private static let savedKey = "protectorBrightness"
 
-    init() { Self.restoreLeftover() }
+    init() {
+        let saved = UserDefaults.standard.integer(forKey: "autoDimMinutes")
+        autoMinutes = Self.autoChoices.contains(saved) ? saved : 1
+        autoDim = UserDefaults.standard.bool(forKey: "autoDim")
+        Self.restoreLeftover()
+        watch()
+    }
 
-    func start() {
+    // MARK: - Idle watcher
+
+    private func watch() {
+        watcher?.invalidate(); watcher = nil
+        guard autoDim else { return }
+        watcher = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
+        }
+    }
+
+    private func check() {
+        guard autoDim, !isOn, Self.idleSeconds >= Double(autoMinutes * 60), !Self.othersHoldDisplay() else { return }
+        start(auto: true)
+    }
+
+    /// Seconds since the last mouse, trackpad or keyboard event. Needs no permission, and
+    /// "Manter acordado" declaring activity does not reset it.
+    static var idleSeconds: Double {
+        CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    /// Another app keeps the display on (video, presentation, video call): leave its screen alone.
+    static func othersHoldDisplay() -> Bool {
+        var dict: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&dict) == kIOReturnSuccess,
+              let byPid = dict?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return false }
+        let me = getpid()
+        return byPid.contains { pid, list in
+            pid.int32Value != me && list.contains {
+                let type = $0[kIOPMAssertionTypeKey] as? String
+                return type == kIOPMAssertionTypePreventUserIdleDisplaySleep || type == kIOPMAssertionTypeNoDisplaySleep
+            }
+        }
+    }
+
+    // MARK: - Darkening
+
+    func start(auto: Bool = false) {
         guard !isOn else { return }
         isOn = true
+        isAuto = auto
+        holdDisplay()
         dimBuiltIn()
         for screen in NSScreen.screens {
             let w = Cover(screen: screen)
@@ -53,6 +115,8 @@ final class ScreenProtector: ObservableObject {
     func stop() {
         guard isOn else { return }
         isOn = false
+        isAuto = false
+        releaseDisplay()
         monitors.forEach(NSEvent.removeMonitor); monitors = []
         NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
         if cursorHidden { NSCursor.unhide(); cursorHidden = false }
@@ -70,6 +134,30 @@ final class ScreenProtector: ObservableObject {
     }
 
     @objc private func screensChanged() { stop() }
+
+    /// While dark, the display must not really sleep: that would start the screen saver and lock.
+    private func holdDisplay() {
+        if displayAssertion == 0 {
+            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                        IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                        "Folga: protetor de monitor" as CFString, &displayAssertion)
+        }
+        poke()
+        poker = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poke() }
+        }
+    }
+
+    private func poke() {
+        IOPMAssertionDeclareUserActivity("Folga: protetor de monitor (atividade)" as CFString,
+                                         kIOPMUserActiveLocal, &activityAssertion)
+    }
+
+    private func releaseDisplay() {
+        poker?.invalidate(); poker = nil
+        if displayAssertion != 0 { IOPMAssertionRelease(displayAssertion); displayAssertion = 0 }
+        if activityAssertion != 0 { IOPMAssertionRelease(activityAssertion); activityAssertion = 0 }
+    }
 
     // MARK: - Built-in display brightness (DisplayServices, the API behind the brightness keys)
 

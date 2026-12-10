@@ -520,7 +520,7 @@ struct AwakeSection: View {
                 Label {
                     Text("Manter acordado").font(.headline)
                 } icon: {
-                    Image(systemName: awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+                    Image(systemName: awake.indefinite ? "moon.zzz.fill" : awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
                         .foregroundStyle(awake.isOn ? Color.accentColor : .secondary)
                 }
                 Spacer()
@@ -539,6 +539,8 @@ struct AwakeSection: View {
                 Spacer()
             }
 
+            AutoDimRow(protector: awake.protector)
+
             Slider(value: Binding(get: { Double(awake.minutes) }, set: { awake.choose(Int($0.rounded())) }),
                    in: 30...Double(KeepAwake.maxMinutes)) {
                 Text("Duração")
@@ -550,6 +552,7 @@ struct AwakeSection: View {
             .labelsHidden()
             .controlSize(.small)
             .font(.caption).foregroundStyle(.secondary)
+            .disabled(awake.indefinite)
 
             HStack(spacing: 8) {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -560,20 +563,43 @@ struct AwakeSection: View {
                 Spacer()
                 Button("+30 min") { awake.addHalfHour() }
                     .controlSize(.small)
-                    .disabled(awake.isOn && awake.minutes >= KeepAwake.maxMinutes)
+                    .disabled(awake.indefinite || awake.isOn && awake.minutes >= KeepAwake.maxMinutes)
                     .help(awake.isOn ? "Mais 30 minutos" : "Ligar por 30 minutos")
                 Button { awake.reset() } label: { Image(systemName: "arrow.counterclockwise") }
                     .controlSize(.small)
+                    .disabled(awake.indefinite)
                     .help("Zerar: volta para 30 min, contando de agora")
             }
         }
     }
 
     private func status(at now: Date) -> String {
+        if awake.indefinite { return "Sem limite · até desligar o Protetor ativo" }
         guard awake.isOn, let end = awake.endsAt else { return "Por \(duration(awake.minutes))" }
         let left = max(Int(end.timeIntervalSince(now)), 0)
         let clock = String(format: "%d:%02d:%02d", left / 3600, left % 3600 / 60, left % 60)
         return "Até \(end.formatted(date: .omitted, time: .shortened)) · faltam \(clock)"
+    }
+}
+
+/// "Escurecer sozinho": the protector turns on by itself after a few idle minutes.
+struct AutoDimRow: View {
+    @EnvironmentObject var awake: KeepAwake
+    @ObservedObject var protector: ScreenProtector
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Toggle("Protetor ativo", isOn: Binding(get: { protector.autoDim }, set: { awake.setProtectorActive($0) }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            Text("Protetor ativo · escurece após").font(.caption)
+                .foregroundStyle(protector.autoDim ? .primary : .secondary)
+            Picker("Tempo parado", selection: $protector.autoMinutes) {
+                ForEach(ScreenProtector.autoChoices, id: \.self) { Text("\($0) min").tag($0) }
+            }
+            .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
+            Spacer()
+        }
+        .help("Liga o Manter acordado sem limite de tempo e, com o Mac parado (sem mouse nem teclado) por esse tempo, escurece a tela sozinho, sem bloquear. Fica assim até você desligar. Não escurece se outro app mantém a tela ligada, como um vídeo ou uma chamada. Atalho: clique com o botão direito no ícone da barra de menus.")
     }
 }
 

@@ -48,7 +48,10 @@ tells you what is safe to remove, and removes only what you pick.
   +30 min and reset buttons and a compact countdown in the menu bar (`2h15`, `29m`).
 - **Monitor protector**: blacks out every screen and turns the built-in display to minimum brightness,
   without sleeping or locking the session. The Mac keeps working (agents, downloads, cloud sessions) for
-  the chosen time; move the mouse or press a key and everything is back as it was.
+  the chosen time; move the mouse or press a key and everything is back as it was. **Active protector**
+  keeps the Mac awake with no time limit and darkens by itself after 1–30 idle minutes (not while another
+  app keeps the display on, such as a video or a call). The menu bar shows a moon; right-click the icon
+  to turn it on or off.
 - **Auto-updates** through [Sparkle](https://sparkle-project.org), with EdDSA-signed releases.
 
 ### Install
@@ -164,6 +167,11 @@ liga por 30 min); **↺** volta para 30 min contando de agora. A barra de menus 
 tela para dormir e sem bloquear a sessão. O Mac continua trabalhando (agentes, downloads, tarefas na nuvem)
 pelo tempo escolhido; ao mexer no mouse ou apertar uma tecla, tudo volta como estava, com o brilho de
 antes. Se o tempo acabar, o Mac volta a seguir seus ajustes de repouso e bloqueio.
+
+**Protetor ativo** liga o "Manter acordado" sem limite de tempo e escurece a tela sozinho depois de 1 a 30
+minutos sem mouse nem teclado, até você desligar. Não escurece enquanto outro app mantém a tela ligada
+(vídeo, apresentação, chamada). Enquanto ligado, a barra de menus mostra uma lua. Clique com o botão direito
+no ícone da barra de menus para ligar ou desligar o Protetor ativo ou escurecer na hora.
 
 ### Desenvolvimento
 

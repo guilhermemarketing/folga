@@ -23,7 +23,8 @@ final class MenuController: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
-        item.button?.action = #selector(toggle)
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.imagePosition = .imageLeading
 
         let root = RootView().environmentObject(store).environmentObject(awake).environmentObject(updater)
@@ -31,9 +32,9 @@ final class MenuController: NSObject, NSApplicationDelegate {
         hosting.onResize = { [weak self] in self?.fitToContent() }
         panel = FolgaPanel(content: hosting)
 
-        Publishers.CombineLatest3(store.$disk, awake.$isOn, awake.$compactRemaining)
+        Publishers.CombineLatest4(store.$disk, awake.$isOn, awake.$compactRemaining, awake.$indefinite)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _, _, _ in self?.updateButton() }
+            .sink { [weak self] _, _, _, _ in self?.updateButton() }
             .store(in: &bag)
         updateButton()
     }
@@ -42,13 +43,43 @@ final class MenuController: NSObject, NSApplicationDelegate {
 
     private func updateButton() {
         guard let button = item?.button else { return }
-        let symbol = awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
+        // Moon: "Protetor ativo". Cup + countdown: awake for a while. Drive + space: idle.
+        let symbol = awake.indefinite ? "moon.zzz.fill" : awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Folga")
         image?.isTemplate = true
         button.image = image
-        let text = awake.isOn ? awake.compactRemaining : store.disk.map { bytesShort($0.available) } ?? ""
+        let text = awake.indefinite ? "" : awake.isOn ? awake.compactRemaining : store.disk.map { bytesShort($0.available) } ?? ""
         button.title = text.isEmpty ? "" : " " + text
+        button.toolTip = awake.indefinite ? "Folga · Protetor ativo (clique direito para desligar)" : "Folga"
     }
+
+    /// Left click opens the window; right click (or ⌃-click) opens the quick menu.
+    @objc private func clicked() {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true { quickMenu() } else { toggle() }
+    }
+
+    private func quickMenu() {
+        if isShown { close() }
+        let menu = NSMenu()
+        let active = NSMenuItem(title: "Protetor ativo · escurece após \(awake.protector.autoMinutes) min parado",
+                                action: #selector(toggleProtector), keyEquivalent: "")
+        active.state = awake.protectorActive ? .on : .off
+        active.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
+        menu.addItem(active)
+        menu.addItem(NSMenuItem(title: "Escurecer agora", action: #selector(darkenNow), keyEquivalent: ""))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Abrir o Folga", action: #selector(toggle), keyEquivalent: ""))
+        menu.items.forEach { $0.target = self }
+        // Attach just for this click, so the menu opens where status menus do; left click stays ours.
+        item.menu = menu
+        item.button?.performClick(nil)
+        item.menu = nil
+    }
+
+    @objc private func toggleProtector() { awake.setProtectorActive(!awake.protectorActive) }
+
+    @objc private func darkenNow() { awake.protectScreen() }
 
     // MARK: - Window
 

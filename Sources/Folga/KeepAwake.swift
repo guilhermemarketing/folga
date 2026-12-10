@@ -8,6 +8,8 @@ final class KeepAwake: ObservableObject {
     static let maxMinutes = 24 * 60
 
     @Published private(set) var isOn = false
+    /// On with no end: "Protetor ativo" keeps the Mac awake until it is turned off.
+    @Published private(set) var indefinite = false
     @Published private(set) var endsAt: Date?
     /// What the menu bar shows while on: "2h15", "29m", "40s".
     @Published private(set) var compactRemaining = ""
@@ -28,6 +30,16 @@ final class KeepAwake: ObservableObject {
     init() {
         let saved = UserDefaults.standard.integer(forKey: "awakeMinutes")
         minutes = saved == 0 ? 60 : min(max(saved, 30), Self.maxMinutes)
+        if protector.autoDim { start(indefinitely: true) }
+    }
+
+    /// "Protetor ativo": awake with no time limit, and the screen darkens by itself when idle.
+    var protectorActive: Bool { protector.autoDim }
+
+    func setProtectorActive(_ on: Bool) {
+        objectWillChange.send()
+        protector.autoDim = on
+        if on { start(indefinitely: true) } else if indefinite { stop() }
     }
 
     func setOn(_ on: Bool) {
@@ -45,11 +57,12 @@ final class KeepAwake: ObservableObject {
         let snapped = Self.steps.min { abs($0 - value) < abs($1 - value) } ?? 60
         guard snapped != minutes else { return }
         minutes = snapped
-        if isOn { startedAt = .now; schedule() }
+        if isOn && !indefinite { startedAt = .now; schedule() }
     }
 
     /// On: 30 more minutes. Off: stay awake for the next 30 minutes.
     func addHalfHour() {
+        guard !indefinite else { return }
         if isOn {
             minutes = min(minutes + 30, Self.maxMinutes)
             schedule()
@@ -61,21 +74,36 @@ final class KeepAwake: ObservableObject {
 
     /// Counter back to 30 min, starting over from now.
     func reset() {
+        guard !indefinite else { return }
         minutes = 30
         if isOn { startedAt = .now; schedule() }
     }
 
     // MARK: - Power management
 
-    private func start() {
+    private func start(indefinitely: Bool = false) {
         startedAt = .now
+        indefinite = indefinitely
         if displayAssertion == 0 {
             IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn),
                                         "Folga: manter a tela acordada" as CFString, &displayAssertion)
         }
         isOn = true
-        schedule()
+        if indefinitely { scheduleIndefinite() } else { schedule() }
+    }
+
+    /// No end time and no countdown: only the activity pokes.
+    private func scheduleIndefinite() {
+        endTimer?.invalidate(); endTimer = nil
+        clock?.invalidate(); clock = nil
+        endsAt = nil
+        compactRemaining = ""
+        ticker?.invalidate()
+        pokeActivity()
+        ticker = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pokeActivity() }
+        }
     }
 
     private func stop() {
@@ -85,7 +113,10 @@ final class KeepAwake: ObservableObject {
         endTimer?.invalidate(); endTimer = nil
         clock?.invalidate(); clock = nil
         compactRemaining = ""
-        protector.stop()
+        if !protector.isAuto { protector.stop() }
+        // Turning keep-awake off also turns "Protetor ativo" off.
+        if protector.autoDim { protector.autoDim = false }
+        indefinite = false
         isOn = false
         endsAt = nil
     }

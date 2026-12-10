@@ -41,14 +41,14 @@ extension AppReport {
         case "whisper": Color(red: 0.37, green: 0.36, blue: 0.90)
         case "rembg": Color(red: 0.90, green: 0.33, blue: 0.55)
         case "yarn": Color(red: 0.17, green: 0.53, blue: 0.75)
-        case "deno": Color(red: 0.25, green: 0.25, blue: 0.28)
+        case "deno": Color(red: 0.20, green: 0.70, blue: 0.60)
         case "homebrew": Color(red: 0.98, green: 0.69, blue: 0.25)
         case "xcode": Color(red: 0.08, green: 0.50, blue: 0.96)
         case "go": Color(red: 0.0, green: 0.68, blue: 0.84)
         case "rust": Color(red: 0.80, green: 0.36, blue: 0.20)
         case "gradle": Color(red: 0.01, green: 0.19, blue: 0.21)
         case "vscode": Color(red: 0.0, green: 0.48, blue: 0.80)
-        case "cursor": Color(red: 0.35, green: 0.35, blue: 0.38)
+        case "cursor": Color(red: 0.55, green: 0.45, blue: 0.90)
         default: .gray
         }
     }

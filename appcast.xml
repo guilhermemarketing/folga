@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.7</title>
+      <pubDate>Thu, 10 Dec 2026 22:08:21 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Novo: Protetor de monitor, em Manter acordado. Escurece todas as telas e baixa o brilho ao mínimo sem bloquear a sessão, enquanto o Mac continua trabalhando. Mexa no mouse ou aperte uma tecla para voltar.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.7/Folga-1.7.dmg" type="application/octet-stream" sparkle:edSignature="KC+s08W7iOsUi5czHdYKFwUC9B9gw3cjwVuoUszZkbED5HVyMlurqDl/0Dzcnj2xPK9qhX5XqRMrSabb076KAw==" length="1462922"/>
+    </item>
+    <item>
       <title>Folga 1.6.1</title>
       <pubDate>Thu, 10 Dec 2026 20:05:55 +0000</pubDate>
       <sparkle:version>9</sparkle:version>

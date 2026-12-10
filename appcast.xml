@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.5.1</title>
+      <pubDate>Thu, 10 Dec 2026 12:59:38 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Correção importante: "Liberar espaço purgável" podia travar o Mac e impedir o desligamento. A reserva de espaço agora é solta na hora, mesmo se o Folga for fechado à força, e o disco nunca fica com menos de 6 GB livres.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.5.1/Folga-1.5.1.dmg" type="application/octet-stream" sparkle:edSignature="A1VcHnWr2Wp94QiA9o4SbAk1puBe+Y1GwDE9qrSeeo95SEY/Lp/FyFcajXLuQafMuXA7+hEXINvfDULzqii/DA==" length="1442452"/>
+    </item>
+    <item>
       <title>Folga 1.5</title>
       <pubDate>Wed, 09 Dec 2026 15:30:28 +0000</pubDate>
       <sparkle:version>6</sparkle:version>

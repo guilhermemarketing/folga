@@ -1,8 +1,8 @@
 # Folga — contexto para agentes
 
 App de barra de menus (SwiftUI, macOS 14+, Apple silicon) que mede o disco e o espaço usado por
-ChatGPT/Codex, Claude, Antigravity, Muse (`com.meta.endo`), Codex com DeepSeek (`~/.codex-deepseek-env`) e ferramentas de dev (pnpm, npm, Node, uv, Bun, Docker, Hugging Face,
-Playwright/Puppeteer, Whisper), limpa cache e conversas antigas, e tem "Manter acordado".
+ChatGPT/Codex, Claude, Antigravity, Muse (`com.meta.endo`), Codex com DeepSeek (`~/.codex-deepseek-env`) e ferramentas de dev (pnpm, npm, Yarn, Node, Deno, uv, Bun, Homebrew, Xcode/Swift, Go, Rust, Gradle,
+VS Code, Cursor, Docker, Hugging Face, Playwright/Puppeteer, Whisper, rembg), limpa cache e conversas antigas, e tem "Manter acordado".
 Atualizações via Sparkle 2.10.1 (appcast.xml no repo, DMG nos Releases).
 Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.
 
@@ -12,7 +12,8 @@ Uso e instalação: `README.md`. Aprendizados: `docs/bugs-aprendizados.md`.
 - `Updater.swift` — Sparkle (só ativo em build empacotado, que tem `SUFeedURL`).
 - `Scanner.swift` — medição (tamanho alocado + última modificação), `DiskInfo`, `FOLGA_HOME`.
 - `Purger.swift` — espaço purgável: afina snapshots locais (`tmutil`) e reserva espaço livre até um piso de 6 GB para o macOS purgar. A reserva é pré-alocação além do fim de um arquivo vazio e já apagado: nunca usar `ftruncate`/escrita nela (o APFS grava zeros em blocos alocados e não escritos ao fechar e trava o disco, ver aprendizados de 2026-12-10).
-- `Cleaner.swift` — cache é apagado; conversas vão para o Lixo; `isSafe` bloqueia tudo fora da home; fechar/reabrir apps.
+- `Cleaner.swift` — cache é apagado (pastas somente leitura, como o cache de módulos do Go, ganham permissão de escrita antes); conversas vão para o Lixo; `isSafe` bloqueia tudo fora da home; fechar/reabrir apps.
+- `Store.swift` esconde itens sem cache nem conversas antigas (`hasWork`); a barra de armazenamento continua com todas as IAs instaladas.
 - `Store.swift` — estado (seleção de IAs, opções, fases overview → review → confirm → cleaning → done).
 - `KeepAwake.swift` — asserções IOKit (display sleep + user activity a cada 20s), contador da barra de menus.
 - `Views.swift` — todas as telas. `MenuController.swift` — item de status + janela própria (NSPanel) com topo preso sob a barra; `--panel-probe` mede o vão. `Debug.swift` — flags de linha de comando.

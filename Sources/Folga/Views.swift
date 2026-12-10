@@ -40,6 +40,15 @@ extension AppReport {
         case "browsers": Color(red: 0.18, green: 0.68, blue: 0.40)
         case "whisper": Color(red: 0.37, green: 0.36, blue: 0.90)
         case "rembg": Color(red: 0.90, green: 0.33, blue: 0.55)
+        case "yarn": Color(red: 0.17, green: 0.53, blue: 0.75)
+        case "deno": Color(red: 0.25, green: 0.25, blue: 0.28)
+        case "homebrew": Color(red: 0.98, green: 0.69, blue: 0.25)
+        case "xcode": Color(red: 0.08, green: 0.50, blue: 0.96)
+        case "go": Color(red: 0.0, green: 0.68, blue: 0.84)
+        case "rust": Color(red: 0.80, green: 0.36, blue: 0.20)
+        case "gradle": Color(red: 0.01, green: 0.19, blue: 0.21)
+        case "vscode": Color(red: 0.0, green: 0.48, blue: 0.80)
+        case "cursor": Color(red: 0.35, green: 0.35, blue: 0.38)
         default: .gray
         }
     }
@@ -129,6 +138,12 @@ struct OverviewView: View {
                     ForEach(0..<3, id: \.self) { _ in AppRowPlaceholder() }
                 } else {
                     ForEach(store.aiReports) { AppRow(report: $0) }
+                    if store.aiReports.isEmpty {
+                        Text("Nada para limpar agora")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8).padding(.vertical, 6)
+                    }
                 }
             }
             .padding(.horizontal, 8)
@@ -179,7 +194,7 @@ struct DiskHeader: View {
                     Spacer()
                 }
                 // Only apps big enough to show up on the bar; the rest count as "used".
-                let visible = store.aiReports.filter { $0.total * 200 >= disk.total }
+                let visible = store.installedAI.filter { $0.total * 200 >= disk.total }
                 StorageBar(disk: disk, reports: visible)
                 HStack(spacing: 12) {
                     ForEach(visible) { r in
@@ -421,6 +436,14 @@ struct DevRow: View {
         case "browsers": "Versões antigas dos navegadores do Playwright e Puppeteer; a mais nova de cada fica."
         case "whisper": "Modelos Whisper (Hugging Face e openai-whisper)."
         case "rembg": "Modelos de remoção de fundo (rembg, u2net). São baixados de novo quando usados."
+        case "yarn": "Cache de pacotes do Yarn (clássico e Berry)."
+        case "deno": "Módulos baixados pelo Deno."
+        case "homebrew": "Downloads guardados pelo Homebrew. O que está instalado fica."
+        case "xcode": "DerivedData, cache do Xcode e dos simuladores, Swift Package Manager e CocoaPods. Archives e simuladores ficam."
+        case "go": "Módulos baixados e cache de build do Go. São baixados e compilados de novo quando usados."
+        case "rust": "Crates baixados e checkouts git do Cargo. Toolchains ficam."
+        case "gradle": "Cache de dependências e builds do Gradle."
+        case "vscode", "cursor": "Cache do editor, instaladores de extensões e versões antigas de extensões. Configurações e a versão em uso ficam."
         default: ""
         }
         return "\(what)\n\nNo disco: \(bytes(report.total))"

@@ -50,10 +50,16 @@ final class Store: ObservableObject {
 
     // MARK: - Derived numbers
 
-    /// AI apps that exist on this Mac.
-    var aiReports: [AppReport] { reports.filter { $0.group == .ai && $0.total > 0 } }
-    /// Dev tools that exist on this Mac.
-    var devReports: [AppReport] { reports.filter { $0.group == .dev && ($0.total > 0 || $0.note != nil) } }
+    /// Cache or old chats to clean, whether or not the app is open. Rows without any are hidden.
+    func hasWork(_ r: AppReport) -> Bool {
+        r.cacheSize > 0 || r.oldChats(days: chatDays).contains { $0.size > 0 }
+    }
+    /// AI apps that exist on this Mac (the storage bar shows all of them).
+    var installedAI: [AppReport] { reports.filter { $0.group == .ai && $0.total > 0 } }
+    /// AI apps with something to clean.
+    var aiReports: [AppReport] { installedAI.filter(hasWork) }
+    /// Dev tools with something to clean, or a note to show ("Abra o Docker para medir").
+    var devReports: [AppReport] { reports.filter { $0.group == .dev && ($0.note != nil || hasWork($0)) } }
     var aiTotal: Int64 { aiReports.reduce(0) { $0 + $1.total } }
     var devTotal: Int64 { devReports.reduce(0) { $0 + $1.total } }
 
@@ -170,7 +176,12 @@ final class Store: ObservableObject {
         get { SMAppService.mainApp.status == .enabled }
         set {
             objectWillChange.send()
-            try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+            let service = SMAppService.mainApp
+            do {
+                try newValue ? service.register() : service.unregister()
+            } catch {}
+            // macOS may hold a new login item until it is allowed in System Settings.
+            if newValue && service.status != .enabled { SMAppService.openSystemSettingsLoginItems() }
         }
     }
 }

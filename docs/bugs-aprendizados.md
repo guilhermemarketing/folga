@@ -52,3 +52,8 @@
 - **Causa confirmada:** o arquivo de pressão era pré-alocado (`F_PREALLOCATE`) e depois estendido com `ftruncate` por cima dos blocos, e só então fechado e apagado. Blocos alocados e nunca escritos dentro do tamanho do arquivo obrigam o APFS a gravar zeros ao liberar o vnode (`apfs_vnop_inactive` → `apfs_flush_allocated_unwritten_ranges`), no kernel e segurando uma trava do sistema de arquivos. Com dezenas de GB e o disco quase cheio, o processo ficou impossível de encerrar e o `sync` do desligamento esperou por ele (relatório `shutdown_stall`). Reproduzido no SSD: 5 GB nessa ordem levam 1,8 s para fechar; sem `ftruncate`, 0 s.
 - **Solução:** reservar além do fim de um arquivo vazio, apagado logo depois de aberto (`unlink` antes de reservar), sem nunca estender nem escrever. Fechar ou matar o processo solta tudo na hora. Piso subiu para 6 GB; pedaços menores perto do piso. Testado no SSD: 100 GB em 1,4 s; 474 GB até o piso em 24,6 s; `kill -9` no meio devolve o espaço em 1 s, sem sobras.
 - **Prevenção:** testar operações de disco no tamanho real (dezenas de GB) e com o processo morto no meio; nunca combinar pré-alocação com aumento do tamanho do arquivo.
+
+## 2026-12-10 — Cache de módulos do Go é somente leitura
+- **Problema:** `FileManager.removeItem` falha em `~/go/pkg/mod`: o Go grava os módulos com pastas sem permissão de escrita, de propósito.
+- **Solução:** se a remoção falhar, dar `u+rwx` às pastas (sem seguir symlinks, só dentro da home) e tentar de novo. Testado numa home falsa no SSD.
+- **Prevenção:** ao incluir caches de outras ferramentas, testar a limpeza com as permissões reais delas.

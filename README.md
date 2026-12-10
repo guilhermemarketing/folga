@@ -34,11 +34,13 @@ tells you what is safe to remove, and removes only what you pick.
   kept on this Mac, local Time Machine snapshots, system caches) and can free it on demand, after a
   risk warning (see below).
 - **AI apps**: ChatGPT / Codex, Claude (desktop + Claude Code), Antigravity, Muse (Meta) and Codex run
-  against DeepSeek from its own home (`~/.codex-deepseek-env`). Apps not on your Mac are hidden. Shows app size, cache,
+  against DeepSeek from its own home (`~/.codex-deepseek-env`). Apps that are not on your Mac, or have nothing to clean, are hidden. Shows app size, cache,
   chat history and what you could free right now, including cache locked by an open app.
-- **Developer caches**: pnpm, npm (+ npx), Node (node-gyp, Corepack, nvm), Python (uv + pip), Bun,
-  Docker (`system prune`, never volumes), Hugging Face models, Playwright + Puppeteer browsers, Whisper models,
-  rembg background-removal models.
+- **Developer caches**: pnpm, npm (+ npx), Yarn, Node (node-gyp, Corepack, nvm, Prisma engines), Deno,
+  Python (uv + pip), Bun, Homebrew downloads, Xcode (DerivedData, simulator caches, SwiftPM, CocoaPods),
+  Go, Rust (Cargo), Gradle, VS Code and Cursor (caches and old extension versions), Docker (`system prune`,
+  never volumes), Hugging Face models, Playwright + Puppeteer browsers, Whisper models, rembg
+  background-removal models. Tools with nothing to clean are hidden.
 - **Safe by design**: nothing is selected by default, double confirmation before anything is removed,
   Enter never triggers a cleanup, caches of running apps are left alone (or Folga closes and reopens
   the app, if you ask), old chats go to the Trash, and nothing outside your home folder is ever touched.
@@ -113,9 +115,11 @@ ferramentas de desenvolvimento ocupam. Mostra o espaço livre e quanto cada uma 
 com seleção explícita e dupla confirmação. Também tem um "Manter acordado" com cronômetro.
 
 - **IAs:** ChatGPT/Codex, Claude, Antigravity, Muse (Meta) e o Codex com DeepSeek (`~/.codex-deepseek-env`);
-  as que não estão no Mac não aparecem
-- **Desenvolvimento:** pnpm, npm, Node, Python (uv + pip), Bun, Docker, modelos Hugging Face,
-  Playwright + Puppeteer, Whisper e rembg (remoção de fundo)
+  as que não estão no Mac ou não têm nada para limpar não aparecem
+- **Desenvolvimento:** pnpm, npm, Yarn, Node (com engines do Prisma), Deno, Python (uv + pip), Bun,
+  Homebrew, Xcode e Swift (DerivedData, simuladores, SwiftPM, CocoaPods), Go, Rust (Cargo), Gradle,
+  VS Code e Cursor (cache e versões antigas de extensões), Docker, modelos Hugging Face,
+  Playwright + Puppeteer, Whisper e rembg (remoção de fundo); só aparece o que tem algo para limpar
 - **Espaço purgável:** mostra quanto do "disponível" o macOS ainda guarda (arquivos do iCloud neste Mac,
   instantâneos locais do Time Machine, caches do sistema) e libera sob demanda, depois de um aviso de riscos
 

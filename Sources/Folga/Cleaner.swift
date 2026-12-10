@@ -17,7 +17,7 @@ enum Cleaner {
         }
         for e in caches where isSafe(e.url) {
             do {
-                try fm.removeItem(at: e.url)
+                try remove(e.url)
                 for extra in e.also where isSafe(extra) { try? fm.removeItem(at: extra) }
                 r.deleted += e.size
             } catch { r.failures += 1 }
@@ -31,6 +31,25 @@ enum Cleaner {
             for c in commands where !c.isEmpty { _ = Shell.run(c[0], Array(c.dropFirst()), timeout: 600) }
         }
         return r
+    }
+
+    /// Go keeps its module cache read-only on purpose; give folders write access and retry.
+    private static func remove(_ url: URL) throws {
+        let fm = FileManager.default
+        do { try fm.removeItem(at: url) } catch {
+            var dirs = [url]
+            if let e = fm.enumerator(at: url, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) {
+                for case let u as URL in e {
+                    let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                    if v?.isDirectory == true && v?.isSymbolicLink != true { dirs.append(u) }
+                }
+            }
+            for d in dirs where isSafe(d) {
+                let mode = ((try? fm.attributesOfItem(atPath: d.path)[.posixPermissions]) as? Int) ?? 0o755
+                try? fm.setAttributes([.posixPermissions: mode | 0o700], ofItemAtPath: d.path)
+            }
+            try fm.removeItem(at: url)
+        }
     }
 
     /// Never touch anything outside the home folder, or the top level of it.

@@ -369,10 +369,12 @@ struct DevSection: View {
                         }
                     }
                     Spacer()
-                    Text(bytes(store.devTotal)).font(.headline).monospacedDigit()
+                    Text("liberáveis").font(.caption).foregroundStyle(.secondary)
+                    Text(bytes(store.devFreeable)).font(.headline).monospacedDigit()
                         .contentTransition(.numericText())
                 }
                 .contentShape(Rectangle())
+                .help("Soma do que dá para limpar em cada ferramenta. No disco, elas ocupam \(bytes(store.devTotal)) ao todo; o resto são pacotes e programas em uso, que ficam.")
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16).padding(.vertical, 6)

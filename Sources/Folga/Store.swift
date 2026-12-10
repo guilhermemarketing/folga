@@ -62,6 +62,8 @@ final class Store: ObservableObject {
     var devReports: [AppReport] { reports.filter { $0.group == .dev && ($0.note != nil || hasWork($0)) } }
     var aiTotal: Int64 { aiReports.reduce(0) { $0 + $1.total } }
     var devTotal: Int64 { devReports.reduce(0) { $0 + $1.total } }
+    /// What the dev rows show: cache we could free, not what the tools use on disk.
+    var devFreeable: Int64 { devReports.reduce(0) { $0 + reclaimable($1, ignoringSelection: true) } }
 
     @Published var devExpanded = UserDefaults.standard.bool(forKey: "devExpanded") {
         didSet { UserDefaults.standard.set(devExpanded, forKey: "devExpanded") }

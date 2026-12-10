@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.8</title>
+      <pubDate>Thu, 10 Dec 2026 23:02:11 +0000</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Novo: Protetor ativo. Mantém o Mac acordado sem limite e escurece a tela sozinho depois de 1 a 30 minutos parado, sem bloquear a sessão (não escurece durante vídeos ou chamadas). A barra de menus mostra uma lua nesse modo, e o clique direito no ícone liga e desliga o protetor.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.8/Folga-1.8.dmg" type="application/octet-stream" sparkle:edSignature="Pg4aNOGkpBkT3ocQ+lr1KFH8vTh6m26jkDnNYDSIO3VIhWg/06BizHFfeIMmx6eZADMo+Hn46Y7KzfM8SrPMAA==" length="1482759"/>
+    </item>
+    <item>
       <title>Folga 1.7</title>
       <pubDate>Thu, 10 Dec 2026 22:08:21 +0000</pubDate>
       <sparkle:version>10</sparkle:version>

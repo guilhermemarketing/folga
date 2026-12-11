@@ -147,24 +147,36 @@ struct ProtectorCard: View {
 
             Divider().padding(.horizontal, 12).padding(.top, 12)
 
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Text("Escurecer sozinho após")
-                        Picker("Tempo parado", selection: $protector.autoMinutes) {
-                            ForEach(ScreenProtector.autoChoices, id: \.self) { Text("\($0) min").tag($0) }
-                        }
-                        .labelsHidden().pickerStyle(.menu).controlSize(.small).fixedSize()
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Escurecer sozinho").font(.callout.weight(.medium))
+                        Text(protector.autoDim
+                             ? "Após \(ScreenProtector.long(protector.autoSeconds)) parado · Mac acordado sem limite"
+                             : "Quando o Mac fica parado. Não durante vídeos e chamadas.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
                     }
-                    .font(.callout)
-                    Text(protector.autoDim ? "Mac acordado sem limite enquanto ligado." : "Quando o Mac fica parado. Não durante vídeos e chamadas.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Toggle("Protetor ativo", isOn: Binding(get: { protector.autoDim },
+                                                          set: { on in withAnimation(.smooth) { awake.setProtectorActive(on) } }))
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        .tint(moonTint)
                 }
-                Spacer(minLength: 4)
-                Toggle("Protetor ativo", isOn: Binding(get: { protector.autoDim },
-                                                      set: { on in withAnimation(.smooth) { awake.setProtectorActive(on) } }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .tint(moonTint)
+                // Picking a time also turns it on.
+                HStack(spacing: 4) {
+                    ForEach(ScreenProtector.autoChoices, id: \.self) { s in
+                        Chip(title: ScreenProtector.short(s), selected: protector.autoSeconds == s,
+                             tint: moonTint, small: true, filled: protector.autoDim) {
+                            withAnimation(.smooth(duration: 0.3)) {
+                                protector.autoSeconds = s
+                                if !protector.autoDim { awake.setProtectorActive(true) }
+                            }
+                        }
+                        .help("Escurecer após \(ScreenProtector.long(s)) sem mouse nem teclado")
+                    }
+                }
+                .glassGroup(spacing: 4)
             }
             .padding(12)
             .help("Liga o Manter acordado sem limite e escurece a tela sozinho depois desse tempo sem mouse nem teclado, sem bloquear. Não escurece se outro app mantém a tela ligada, como um vídeo ou uma chamada. Atalho: clique direito no ícone da barra de menus.")

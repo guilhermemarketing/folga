@@ -21,8 +21,8 @@ enum Debug {
             let state = { (label: String) in
                 print("\(label): on \(awake.isOn) · sem limite \(awake.indefinite) · \(awake.minutes) min · fim \(awake.endsAt.map { "\($0)" } ?? "—") · protetor \(awake.protectorActive)")
             }
-            let saved = awake.protector.autoMinutes
-            awake.protector.autoMinutes = 30
+            let saved = awake.protector.autoSeconds
+            awake.protector.autoSeconds = 1800
             awake.run(minutes: 120); state("chip 2 h")
             awake.run(minutes: nil); state("chip ∞")
             awake.setProtectorActive(true); state("protetor liga (já ∞)")
@@ -31,19 +31,21 @@ enum Debug {
             awake.setProtectorActive(true); state("protetor liga (desligado)")
             awake.run(minutes: 60); state("chip 1 h com protetor")
             awake.setOn(false); state("desliga")
-            awake.protector.autoMinutes = saved
+            awake.protector.autoSeconds = saved
             return true
         }
         if args.contains("--active-test") {   // 30 min of idleness, so the test never darkens the screen
             let awake = KeepAwake()
-            let minutes = awake.protector.autoMinutes
-            awake.protector.autoMinutes = 30
+            let minutes = awake.protector.autoSeconds
+            awake.protector.autoSeconds = 1800
             awake.setProtectorActive(true)
             print("ativo: on \(awake.isOn) · sem limite \(awake.indefinite) · fim \(awake.endsAt.map { "\($0)" } ?? "nenhum") · barra '\(awake.compactRemaining)'")
             RunLoop.main.run(until: .now.addingTimeInterval(4))
+            print("barra de menus: lua · escurece em '\(awake.protector.dimIn)' · contagem 1800/75/59/0.4 s: \([1800, 75, 59, 0.4].map(ScreenProtector.countdown))")
             awake.setProtectorActive(false)
+            print("depois de desligar: '\(awake.protector.dimIn)'")
             print("desligado: on \(awake.isOn) · sem limite \(awake.indefinite) · protetor ativo \(awake.protectorActive)")
-            awake.protector.autoMinutes = minutes
+            awake.protector.autoSeconds = minutes
             return true
         }
         if args.contains("--device-filter-test") {   // never darkens: only checks which events count
@@ -191,6 +193,14 @@ enum Debug {
             let darkPicks: Set<String> = ["chatgpt", "antigravity", "uv", "browsers"]
             for r in store.reports where store.isSelected(r) != (appearance == .darkAqua && darkPicks.contains(r.id)) {
                 store.toggle(r)
+            }
+            // Dark: "Protetor ativo" on (30 min, so nothing darkens while rendering).
+            let (savedAuto, savedSeconds) = (awake.protector.autoDim, awake.protector.autoSeconds)
+            if appearance == .darkAqua { awake.protector.autoSeconds = 1800; awake.setProtectorActive(true) }
+            defer {
+                if appearance == .darkAqua {
+                    awake.setProtectorActive(savedAuto); awake.protector.autoSeconds = savedSeconds
+                }
             }
             for (name, phase) in phases + [("awake", .overview)] {
                 store.phase = phase

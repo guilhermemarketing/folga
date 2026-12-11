@@ -14,14 +14,22 @@ final class ScreenProtector: ObservableObject {
     /// Started by the idle watcher rather than the button.
     private(set) var isAuto = false
 
-    /// Automatic mode: darkens by itself after `autoMinutes` without mouse or keyboard.
+    /// Automatic mode: darkens by itself after `autoSeconds` without mouse or keyboard.
     @Published var autoDim: Bool {
         didSet { UserDefaults.standard.set(autoDim, forKey: "autoDim"); watch() }
     }
-    @Published var autoMinutes: Int {
-        didSet { UserDefaults.standard.set(autoMinutes, forKey: "autoDimMinutes") }
+    @Published var autoSeconds: Int {
+        didSet { UserDefaults.standard.set(autoSeconds, forKey: "autoDimSeconds") }
     }
-    static let autoChoices = [1, 2, 5, 10, 15, 30]
+    static let autoChoices = [15, 30, 60, 120, 300, 600, 900, 1800]
+    /// Time left before it darkens by itself ("4m", "12s"), for the menu bar. Empty when off or
+    /// when another app holds the display.
+    @Published private(set) var dimIn = ""
+
+    /// "15s", "2m": short enough for a row of chips and the menu bar's style.
+    static func short(_ seconds: Int) -> String { seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m" }
+    /// "30 s", "5 min": for sentences.
+    static func long(_ seconds: Int) -> String { seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min" }
 
     private var watcher: Timer?
     private var displayAssertion: IOPMAssertionID = 0
@@ -39,8 +47,12 @@ final class ScreenProtector: ObservableObject {
     private static let savedKey = "protectorBrightness"
 
     init() {
-        let saved = UserDefaults.standard.integer(forKey: "autoDimMinutes")
-        autoMinutes = Self.autoChoices.contains(saved) ? saved : 1
+        // Earlier versions saved minutes.
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "autoDimSeconds") != nil
+            ? defaults.integer(forKey: "autoDimSeconds") : defaults.integer(forKey: "autoDimMinutes") * 60
+        autoSeconds = Self.autoChoices.min { abs($0 - saved) < abs($1 - saved) } ?? 60
+        if saved == 0 { autoSeconds = 60 }
         autoDim = UserDefaults.standard.bool(forKey: "autoDim")
         Self.restoreLeftover()
         watch()
@@ -50,15 +62,25 @@ final class ScreenProtector: ObservableObject {
 
     private func watch() {
         watcher?.invalidate(); watcher = nil
-        guard autoDim else { return }
-        watcher = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        guard autoDim else { if !dimIn.isEmpty { dimIn = "" }; return }
+        check()
+        watcher = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
     }
 
     private func check() {
-        guard autoDim, !isOn, Self.idleSeconds >= Double(autoMinutes * 60), !Self.othersHoldDisplay() else { return }
+        guard autoDim, !isOn else { return }
+        let left = Double(autoSeconds) - Self.idleSeconds
+        let label = left > 0 ? Self.countdown(left) : ""
+        if label != dimIn { dimIn = label }   // publish only changes: the menu bar redraws on each
+        guard left <= 0, !Self.othersHoldDisplay() else { return }
         start(auto: true)
+    }
+
+    /// Whole seconds under a minute, then whole minutes, rounded up ("1m" until the last 60 s).
+    static func countdown(_ seconds: Double) -> String {
+        seconds < 60 ? "\(Int(seconds.rounded(.up)))s" : "\(Int((seconds / 60).rounded(.up)))m"
     }
 
     /// Seconds since the last mouse, trackpad or keyboard event. Needs no permission, and

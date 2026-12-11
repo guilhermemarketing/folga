@@ -53,8 +53,8 @@ tells you what is safe to remove, and removes only what you pick.
   without sleeping or locking the session. The Mac keeps working (agents, downloads, cloud sessions) until
   you touch the mouse, trackpad or keyboard; then everything is back as it was. Nothing else ends it: not
   events posted by apps or agents, not a display coming or going, not a timer. **Active protector**
-  keeps the Mac awake with no time limit and darkens by itself after 1–30 idle minutes (not while another
-  app keeps the display on, such as a video or a call). The menu bar shows a moon; right-click the icon
+  keeps the Mac awake with no time limit and darkens by itself after 15 s to 30 min idle (not while another
+  app keeps the display on, such as a video or a call). The menu bar shows a moon, the time left before it darkens and the free space (`4m · 116 GB`); right-click the icon
   to turn it on or off.
 - **Auto-updates** through [Sparkle](https://sparkle-project.org), with EdDSA-signed releases.
 
@@ -177,9 +177,9 @@ interrompe: nem eventos simulados por apps ou agentes, nem um monitor ligado ou 
 "Manter acordado". Se o brilho automático subir a tela embutida, o Folga a baixa de novo.
 
 **Escurecer sozinho após** (o "Protetor ativo") liga o "Manter acordado" sem limite de tempo e escurece a
-tela sozinho depois de 1 a 30 minutos sem mouse nem teclado, até você desligar. Se o Mac já estava acordado
+tela sozinho depois de 15 s a 30 min sem mouse nem teclado (escolher um tempo já liga), até você desligar. Se o Mac já estava acordado
 sem limite, desligar o Protetor ativo mantém o Mac acordado. Não escurece enquanto outro app mantém a tela ligada
-(vídeo, apresentação, chamada). Enquanto ligado, a barra de menus mostra uma lua. Clique com o botão direito
+(vídeo, apresentação, chamada). Enquanto ligado, a barra de menus mostra uma lua, o tempo até escurecer e o espaço livre (`4m · 116 GB`). Clique com o botão direito
 no ícone da barra de menus para ligar ou desligar o Protetor ativo ou escurecer na hora.
 
 ### Desenvolvimento

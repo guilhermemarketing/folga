@@ -110,20 +110,25 @@ struct Chip: View {
     let title: String
     let selected: Bool
     var tint: Color = .accentColor
+    var small = false
+    /// Off: the choice is kept but not in use, so it is outlined instead of filled.
+    var filled = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.callout.weight(selected ? .semibold : .regular))
+                .font((small ? Font.caption : .callout).weight(selected ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .lineLimit(1)
+                .foregroundStyle(selected && filled ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
+                .padding(.vertical, small ? 5 : 7)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassControl(Capsule(), tint: selected ? tint : nil)
+        .glassControl(Capsule(), tint: selected && filled ? tint : nil)
+        .overlay(Capsule().strokeBorder(.primary.opacity(selected && !filled ? 0.4 : 0), lineWidth: 1))
         .animation(.snappy(duration: 0.2), value: selected)
     }
 }

@@ -36,7 +36,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _, _ in self?.updateButton() }
             .store(in: &bag)
-        awake.protector.$autoDim
+        awake.protector.$autoDim.combineLatest(awake.protector.$dimIn)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateButton() }
             .store(in: &bag)
@@ -47,12 +47,15 @@ final class MenuController: NSObject, NSApplicationDelegate {
 
     private func updateButton() {
         guard let button = item?.button else { return }
-        // Moon: "Protetor ativo". Cup + countdown: awake for a while. Drive + space: idle.
-        let symbol = awake.protectorActive ? "moon.zzz.fill" : awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
+        // Moon + time to darken + free space: "Protetor ativo". Cup + countdown: awake for a while.
+        // Drive + free space: idle.
+        let free = store.disk.map { bytesShort($0.available) } ?? ""
+        let symbol = awake.protectorActive ? "moon.fill" : awake.isOn ? "cup.and.saucer.fill" : "internaldrive"
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Folga")
         image?.isTemplate = true
         button.image = image
-        let text = awake.indefinite ? (awake.protectorActive ? "" : "∞") : awake.isOn ? awake.compactRemaining : store.disk.map { bytesShort($0.available) } ?? ""
+        let text = awake.protectorActive ? [awake.protector.dimIn, free].filter { !$0.isEmpty }.joined(separator: " · ")
+            : awake.indefinite ? "∞" : awake.isOn ? awake.compactRemaining : free
         button.title = text.isEmpty ? "" : " " + text
         button.toolTip = awake.indefinite ? "Folga · Protetor ativo (clique direito para desligar)" : "Folga"
     }
@@ -66,7 +69,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
     private func quickMenu() {
         if isShown { close() }
         let menu = NSMenu()
-        let active = NSMenuItem(title: "Protetor ativo · escurece após \(awake.protector.autoMinutes) min parado",
+        let active = NSMenuItem(title: "Protetor ativo · escurece após \(ScreenProtector.long(awake.protector.autoSeconds)) parado",
                                 action: #selector(toggleProtector), keyEquivalent: "")
         active.state = awake.protectorActive ? .on : .off
         active.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)

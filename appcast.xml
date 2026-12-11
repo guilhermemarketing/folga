@@ -7,6 +7,15 @@
     <language>pt-BR</language>
     <!-- items -->
     <item>
+      <title>Folga 1.9.1</title>
+      <pubDate>Fri, 11 Dec 2026 00:24:26 +0000</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>1.9.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Escurecer sozinho: tempos em botões, de 15 s a 30 min; escolher um tempo já liga o Protetor ativo.<br>Barra de menus com o Protetor ativo: lua, tempo até escurecer e espaço livre.</p>]]></description>
+      <enclosure url="https://github.com/guilhermemarketing/folga/releases/download/v1.9.1/Folga-1.9.1.dmg" type="application/octet-stream" sparkle:edSignature="FmqkRTibRdh+GKC6tbff5ejqPAg0KcZH68fd75FBqHJEyQ0m9zUFr8geKqEs1UnDAKC9eG75LpS+qVxTPP5eBg==" length="1571806"/>
+    </item>
+    <item>
       <title>Folga 1.9</title>
       <pubDate>Thu, 10 Dec 2026 23:58:14 +0000</pubDate>
       <sparkle:version>12</sparkle:version>
